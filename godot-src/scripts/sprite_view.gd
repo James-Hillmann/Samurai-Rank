@@ -1,0 +1,112 @@
+class_name SpriteView
+extends Control
+## One CraftPix pixel rival (D.FTR), playing its animations from art/fighters/<id>/<anim>.png.
+## Each picture is a strip of 128px square frames with the fighter standing at the foot.
+## The box is 1 : 1.57 like a full painted samurai; the frame is drawn 2.2 box widths wide
+## so the rivals stand as tall as the samurai (the same sizes as .spr in css/style.css).
+
+var fid := "sam"
+var hue := 0.0
+var flip := false
+var on_stage := false
+
+var anim := "idle"
+var frame := 0
+var ticks := 0
+var _acc := 0.0
+var tex := {}
+
+const HUE_SHADER := """
+shader_type canvas_item;
+uniform float hue = 0.0;
+varying vec4 vcol;
+void vertex() { vcol = COLOR; }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float a = radians(hue);
+	float co = cos(a);
+	float si = sin(a);
+	mat3 m = mat3(
+		vec3(0.213 + co * 0.787 - si * 0.213, 0.213 - co * 0.213 + si * 0.143, 0.213 - co * 0.213 - si * 0.787),
+		vec3(0.715 - co * 0.715 - si * 0.715, 0.715 + co * 0.285 + si * 0.140, 0.715 - co * 0.715 + si * 0.715),
+		vec3(0.072 - co * 0.072 + si * 0.928, 0.072 - co * 0.072 - si * 0.283, 0.072 + co * 0.928 + si * 0.072));
+	COLOR = vec4(clamp(m * c.rgb, 0.0, 1.0), c.a) * vcol;
+}
+"""
+static var _shader: Shader
+
+static func make(id: String, w: float, h := 0.0, flipped := false, stage := false) -> SpriteView:
+	var v := SpriteView.new()
+	v.fid = id
+	v.hue = h
+	v.flip = flipped
+	v.on_stage = stage
+	v.custom_minimum_size = Vector2(w, w * 1.57)
+	return v
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = not on_stage
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if hue != 0.0:
+		if _shader == null:
+			_shader = Shader.new()
+			_shader.code = HUE_SHADER
+		var m := ShaderMaterial.new()
+		m.shader = _shader
+		m.set_shader_parameter("hue", hue)
+		material = m
+
+func frames(a: String) -> int:
+	return int(D.FTR[fid]["a"].get(a, 0))
+
+func _tex(a: String) -> Texture2D:
+	if not tex.has(a):
+		tex[a] = load("res://art/fighters/%s/%s.png" % [fid, a])
+	return tex[a]
+
+## Plays an animation once (attack1/2/3, block, hurt), then goes back to idle. "dead" holds its last frame.
+func play(a: String) -> void:
+	if frames(a) == 0 or anim == "dead":
+		return
+	anim = a
+	frame = -1
+	ticks = 0
+	queue_redraw()
+
+func _process(delta: float) -> void:
+	_acc += delta
+	while _acc >= 1.0 / 12.0:
+		_acc -= 1.0 / 12.0
+		_tick()
+
+func _tick() -> void:
+	var n := frames(anim)
+	ticks += 1
+	if anim == "idle" and ticks % 2 and frame >= 0:
+		return
+	frame += 1
+	if frame >= n:
+		if anim == "dead":
+			frame = n - 1
+			return
+		elif anim == "idle":
+			frame = 0
+		else:
+			anim = "idle"
+			frame = 0
+	queue_redraw()
+
+func _draw() -> void:
+	var t := _tex(anim)
+	if t == null:
+		return
+	var n := maxi(1, frames(anim))
+	var fsz := float(t.get_width()) / n
+	var f := clampi(frame, 0, n - 1)
+	var W := size.x
+	var side := 2.2 * W
+	var dst := Rect2(-0.49 * W, size.y - side, side, side)
+	if flip:
+		draw_set_transform(Vector2(W, 0), 0.0, Vector2(-1, 1))
+	draw_texture_rect_region(t, dst, Rect2(f * fsz, 0, fsz, t.get_height()))

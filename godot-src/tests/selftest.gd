@@ -102,8 +102,10 @@ func run(main) -> void:
 	G.S["riv"] = null
 	G.S["st"] = 4
 	m.ui()
+	print("RIVALS st4 ", G.S["riv"].map(func(x): return str(x.get("fid", "-")) + "/" + str(x.get("hu", 0))))
 	m.fight(0)
 	await wait(1.4)
+	print("PIXEL FOE ", m.fight_stage.vf is SpriteView)
 	await shot("fight")
 	while m.busy:
 		await wait(0.2)
@@ -233,8 +235,10 @@ func run(main) -> void:
 		G.S["hp"] = G.stats()["hp"]
 		m.tab = "q"; m.ui()
 		await shot("boss_card")
+		print("BOSS ", G.S["riv"][0]["n"], " / ", G.S["riv"][0].get("ti", "?"), " bi ", G.S["riv"][0].get("bi", -1))
 		m.fight(0)
 		await wait(1.5)
+		print("TALK BOX ", m.fight_stage.find_child("talk", true, false) != null)
 		await shot("boss_fight")
 		while m.busy:
 			await wait(0.2)
@@ -250,7 +254,11 @@ func run(main) -> void:
 	G.S["pend"] = 0
 	G.S["ev"] = ""
 	m.tab = "q"; m.ui()
+	await shot("quest_yokai")
+	print("RIVALS st30 ", G.S["riv"].map(func(x): return x["n"] + " " + str(x.get("fid", "-"))))
 	m.fight(0)
+	await wait(1.2)
+	await shot("fight_yokai")
 	while m.busy:
 		await wait(0.2)
 	await wait(3.2)

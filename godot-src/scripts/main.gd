@@ -352,11 +352,13 @@ func tab_q() -> void:
 		var f: Dictionary = R[i]
 		line(oc)
 		var row := hrow(oc, 10)
-		var fv := SamuraiView.make(f["lk"], f["cls"], 70.0 if f["b"] else 56.0, not f["b"], "boss" if f["b"] else "foe", true)
+		var fv := foe_fig(f, 70.0 if f["b"] else 56.0, not f["b"])
 		fv.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(fv)
 		var elv := maxi(1, roundi(f["s"] * 1.1 * f["v"]))
-		var t := "[b]%s[/b] %s\n[color=#8b2a24][b]%sLevel %d[/b][/color]\n%s" % [f["n"], mute("(%s) · %s" % [D.CL[f["cls"]]["n"], f["tag"]]), "BOSS · " if f["b"] else "", elv,
+		var fname: String = (" · " + D.FTR[f["fid"]]["n"]) if D.FTR.has(str(f.get("fid", ""))) else ""
+		var ttl: String = ("\n[i][color=#8b2a24]%s[/color][/i]" % f["ti"]) if f.get("ti", "") != "" else ""
+		var t := "[b]%s[/b] %s%s\n[color=#8b2a24][b]%sLevel %d[/b][/color]\n%s" % [f["n"], mute("(%s%s) · %s" % [D.CL[f["cls"]]["n"], fname, f["tag"]]), ttl, "BOSS · " if f["b"] else "", elv,
 			mute("Health %d%s · Power %d\nReward %s gold, %s XP%s" % [f["hp"], " (bribed)" if int(f.get("br", 0)) else "", G.pw(f["hp"], f["atk"], f["def"]), G.fmt(G.rg(f)), G.fmt(G.rx(f)), ("\n" + G.tr_txt(f)) if f["tr"].size() else ""])]
 		rt(row, t)
 		var idx: int = i
@@ -890,6 +892,7 @@ func hall(msg := "") -> void:
 	lbl(app, "Climb %d stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts." % D.NS, "Mute", true)
 	if msg != "":
 		rt(card(), msg)
+	big_go(app, G.pick(D.GOQ), ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
 	var c := card()
 	var h := hrow(c)
 	lbl(h, "Hall of Legacy", "H2")
@@ -921,9 +924,6 @@ func hall(msg := "") -> void:
 	for i in a:
 		mods.append("• A%d: %s" % [i + 1, D.ASC[i]])
 	lbl(ac, "\n".join(mods) if mods.size() else "• No modifiers", "Mute")
-	var go := btn(app, "Begin a new run", create_screen)
-	go.name = "go"
-	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 func create_screen() -> void:
 	clear(true)
@@ -1209,7 +1209,7 @@ class StageBox extends Control:
 	var figm: Control
 	var figf: Control
 	var vm: SamuraiView
-	var vf: SamuraiView
+	var vf  # a SamuraiView, or a SpriteView for a pixel rival
 	var base := {}
 	func _init() -> void:
 		clip_contents = true
@@ -1230,9 +1230,9 @@ class StageBox extends Control:
 		for c in [fm, ff, figm, figf]:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		resized.connect(_lay)
-	func setup(me_look, me_cls, foe_look, foe_cls, boss: bool) -> void:
+	func setup(me_look, me_cls, foe_view: Control) -> void:
 		vm = SamuraiView.make(me_look, me_cls, 100, false, "", false, true)
-		vf = SamuraiView.make(foe_look, foe_cls, 100, false, "boss" if boss else "foe", true, true)
+		vf = foe_view
 		figm.add_child(vm)
 		figf.add_child(vf)
 	func _lay() -> void:
@@ -1246,7 +1246,7 @@ class StageBox extends Control:
 		for i in 2:
 			var f: Control = [fm, ff][i]
 			var fig: Control = [figm, figf][i]
-			var v: SamuraiView = [vm, vf][i]
+			var v: Control = [vm, vf][i]
 			f.position = Vector2(ax + cw * i, ay)
 			f.size = Vector2(cw, ah)
 			base[f] = f.position
@@ -1302,7 +1302,7 @@ func fight(i: int) -> void:
 	sframe.add_theme_stylebox_override("panel", sfs)
 	app.add_child(sframe)
 	var stage := StageBox.new()
-	stage.setup(S["lk"], S["cls"], f["lk"], f["cls"], f["b"])
+	stage.setup(S["lk"], S["cls"], foe_fig(f, 100, false, true, true))
 	sframe.add_child(stage)
 	fight_stage = stage
 	var ic := card()
@@ -1331,6 +1331,11 @@ func fight(i: int) -> void:
 		bf.set_value(float(fo["hp"]) / fo["max"])
 		hm.text = "%d / %d" % [me["hp"], me["max"]]
 		hf.text = "%d / %d" % [fo["hp"], fo["max"]]
+	var bd = boss_d(f)
+	if bd:
+		note.call("%s, %s." % [f["n"], f["ti"]])
+		await talk(stage, f, bd["intro"])
+		note.call("Steel is drawn.")
 	if G.rt_l("yar") > 0:
 		await nap(350)
 		var j := maxi(1, roundi(st["atk"] * G.rt_v("yar") * (2 if f["b"] else 1)))
@@ -1339,6 +1344,7 @@ func fight(i: int) -> void:
 		fo["hp"] = maxi(0, fo["hp"] - j)
 		FX.num(stage.ff, "−" + str(j), Color.WHITE)
 		_shake_fighter(stage.ff)
+		stage.vf.play("hurt")
 		bars.call()
 		note.call("Your spearman opens with a thrust for %d." % j)
 		await nap(450)
@@ -1347,9 +1353,15 @@ func fight(i: int) -> void:
 		guard += 1
 		await _hit((turn[0] + (1 if f.get("amb", 0) and G.rt_l("shi") == 0 else 0)) % 2 == 0, f, st, me, fo, tm, turn, note, bars)
 		turn[0] += 1
+	if bd:
+		await talk(stage, f, [bd["lose"] if me["hp"] > 0 else bd["win"]])
 	await nap(300)
 	if me["hp"] > 0:
-		_down(stage.ff, stage.figf, 1)
+		# a pixel rival plays its own death; a painted one topples over
+		if stage.vf is SpriteView:
+			stage.vf.play("dead")
+		else:
+			_down(stage.ff, stage.figf, 1)
 		FX.slash(stage.ff, Color.WHITE, -28, true)
 		_hop(stage.figm)
 		FX.burst(stage.fm, Color("#ffd166"), 20)
@@ -1410,6 +1422,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			FX.flash(stage, Color(1, 0.16, 0.08, 0.35))
 			FX.burst(stage.ff, Color("#ff5a3a"), 18)
 			await nap(600)
+			if boss_d(f):
+				await talk(stage, f, [boss_d(f)["rage"]])
 		if f["tr"].has("clumsy") and randf() < 0.2:
 			_anim_fig(stage.figf, "stum")
 			FX.num(stage.ff, "Miss", Color.WHITE)
@@ -1482,8 +1496,10 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	if is_me and fo["hp"] > 0 and G.rt_l("shi") > 0 and not f.get("ps", 0) and randf() < G.rt_v("shiP"):
 		f["ps"] = 1
 		tag += " Poisoned!"
-	var hv: SamuraiView = stage.vf if is_me else stage.vm
+	var hv: Control = stage.vf if is_me else stage.vm
 	hv.modulate = Color(1.5, 0.55, 0.45)
+	if is_me:
+		stage.vf.play("hurt")
 	var sc: Color = (hex(["#cfd8e3", "#8fd3ff", "#9af0b4", "#ffd166"][G.wr_of()]) if is_me else Color("#ff5a4a"))
 	FX.slash(el, sc, -28 if is_me else 208, crit)
 	FX.burst(el, Color("#ffd166") if crit else (Color.WHITE if is_me else Color("#ff8a7a")), 16 if crit else 8)
@@ -1570,9 +1586,12 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 		rt(c, "[b]+%d Honor[/b] %s" % [r["h"], mute("(total %d)" % G.M["honor"])])
 		if r["ex"] != "":
 			rt(c, r["ex"])
-		var b := btn(app, "Return to the Hall", func(): hall())
-		b.name = "hall"
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if v:
+			big_go(app, ["再戦", "Climb the mountain again"], "Begin a new run · harder ascensions wait in the Hall", create_screen, "again")
+		else:
+			big_go(app, ["七転八起", "Fall seven times, rise eight"], "Begin a new run", create_screen, "again")
+		hall_link(app)
+		credits(app)
 		return
 	var fled: bool = foe.get("fled", false)
 	# the fallen samurai
@@ -1618,15 +1637,230 @@ func end_run(v: bool, msg: String, foe = null) -> void:
 	lbl(txt, "%s has fallen" % r["name"], "H1", true)
 	lbl(txt, "You fled the duel. A samurai does not run." if fled else "Slain by a better shogun.", "", true)
 	lbl(txt, ("%s stood unbroken." % foe["n"]) if fled else ("%s cut you down." % foe["n"]), "Mute", true)
+	if not fled and boss_d(foe):
+		rt(txt, "[i][color=#8b2a24]“%s”[/color][/i]" % boss_d(foe)["win"], 0, true)
 	var lg := lbl(txt, "Try again to become a legend.", "H2", true)
 	lg.add_theme_color_override("font_color", Color("#8b2a24"))
 	var c2 := card(txt)
 	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honor[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
-	var b2 := Button.new()
-	b2.text = "Rise again"
-	b2.name = "hall"
-	b2.pressed.connect(func(): hall())
-	centered(txt, b2)
+	big_go(txt, ["七転八起", "Fall seven times, rise eight"], "Rise again · begin a new run", create_screen, "again")
+	hall_link(txt)
+	credits(txt)
 	var ttw := txt.create_tween()
 	ttw.tween_interval(1.8)
 	ttw.tween_property(txt, "modulate:a", 1.0, 1.0)
+
+# ---------------- big start button, credits, boss dialogue ----------------
+const GO_SHADER := """
+shader_type canvas_item;
+uniform vec2 sz = vec2(354.0, 124.0);
+uniform float r = 13.0;
+void fragment() {
+	vec2 p = UV * sz;
+	vec2 q = abs(p - sz * 0.5) - (sz * 0.5 - vec2(r));
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+	float a = clamp(0.5 - d, 0.0, 1.0);
+	float t = length((UV - vec2(0.5, 0.0)) / vec2(1.2, 1.4));
+	vec3 c1 = vec3(0.878, 0.267, 0.227);
+	vec3 c2 = vec3(0.639, 0.149, 0.165);
+	vec3 c3 = vec3(0.369, 0.059, 0.071);
+	vec3 col = t < 0.48 ? mix(c1, c2, t / 0.48) : mix(c2, c3, clamp((t - 0.48) / 0.52, 0.0, 1.0));
+	float ph = mod(TIME, 2.8) / 2.8;
+	float x = UV.x + (0.5 - UV.y) * 0.36 * sz.y / sz.x;
+	float band = max(0.0, 1.0 - abs(x - (-0.4 + ph * 1.8)) / 0.2);
+	col = mix(col, vec3(1.0), 0.45 * band);
+	COLOR = vec4(col, a);
+}
+"""
+var _go_shader: Shader
+
+## The big start button: a kanji, a call to battle and a small line under it. It glows, shines
+## and has cherry petals drifting past, so starting another run is hard to resist.
+func big_go(parent: Control, q: Array, sub: String, cb: Callable, nm := "go") -> Button:
+	var wrap := Control.new()
+	wrap.custom_minimum_size = Vector2(0, 164)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(wrap)
+	var petals := []
+	for i in 7:
+		var pt := Panel.new()
+		var ps := StyleBoxFlat.new()
+		ps.bg_color = Color("#f6b6c8")
+		ps.corner_radius_top_left = 5
+		ps.corner_radius_bottom_right = 5
+		pt.add_theme_stylebox_override("panel", ps)
+		pt.size = Vector2(10, 7)
+		pt.pivot_offset = Vector2(5, 3.5)
+		pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pt.modulate.a = 0.0
+		wrap.add_child(pt)
+		petals.append(pt)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(cc)
+	var b := Button.new()
+	b.name = nm
+	b.tooltip_text = q[1]
+	b.custom_minimum_size = Vector2(384, 136)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#a3262a")
+	sb.border_color = Color("#e9c46a")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(16)
+	sb.shadow_color = Color(0.64, 0.15, 0.16, 0.5)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 6)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.pressed.connect(cb)
+	cc.add_child(b)
+	var face := ColorRect.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	face.offset_left = 3
+	face.offset_top = 3
+	face.offset_right = -3
+	face.offset_bottom = -3
+	if _go_shader == null:
+		_go_shader = Shader.new()
+		_go_shader.code = GO_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = _go_shader
+	face.material = mat
+	face.resized.connect(func(): mat.set_shader_parameter("sz", face.size))
+	b.add_child(face)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	for part in [[q[0], 44, Color("#ffd166")], [q[1], 23, Color("#fff7e6")], [sub.to_upper(), 12, Color(1, 0.97, 0.9, 0.85)]]:
+		var l := Label.new()
+		l.text = part[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF if part[1] > 12 else TextServer.AUTOWRAP_WORD_SMART
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_font_size_override("font_size", part[1])
+		l.add_theme_color_override("font_color", part[2])
+		if part[1] > 12:
+			l.add_theme_font_override("font", UITheme.title)
+		v.add_child(l)
+	# the glow pulses and the button breathes
+	b.resized.connect(func(): b.pivot_offset = b.size / 2.0)
+	var tw := b.create_tween().set_loops()
+	tw.tween_property(sb, "shadow_size", 22, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(b, "scale", Vector2(1.025, 1.025), 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(sb, "shadow_size", 8, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(b, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE)
+	# cherry petals
+	var xs := [0.08, 0.22, 0.38, 0.55, 0.70, 0.84, 0.94]
+	var delays := [0.0, 1.6, 3.1, 0.8, 2.4, 4.0, 1.2]
+	for i in 7:
+		var pt: Panel = petals[i]
+		var pw := pt.create_tween().set_loops()
+		pw.tween_interval(delays[i])
+		pw.tween_callback(func():
+			pt.position = Vector2(wrap.size.x * xs[i], -6)
+			pt.rotation = 0.0)
+		pw.tween_property(pt, "modulate:a", 0.9, 0.5)
+		pw.parallel().tween_property(pt, "position", Vector2(-30, 136), 5.0).as_relative()
+		pw.parallel().tween_property(pt, "rotation", deg_to_rad(260), 5.0)
+		pw.parallel().tween_property(pt, "modulate:a", 0.0, 1.5).set_delay(3.5)
+	return b
+
+## Credits for the art, with links (shown when a run is won or lost).
+func credits(parent: Control) -> RichTextLabel:
+	var r := rt(parent, "[font_size=15][color=#6b5f50]%s[/color][/font_size]" % D.CREDITS, 0, true)
+	r.meta_underlined = true
+	r.meta_clicked.connect(func(m): OS.shell_open(str(m)))
+	return r
+
+## "Return to the Hall" under the big button.
+func hall_link(parent: Control) -> Button:
+	var b := btn(parent, "Return to the Hall", func(): hall(), "AltButton")
+	b.name = "hall"
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return b
+
+## The rival's figure: a CraftPix pixel fighter if it has one, otherwise a painted samurai.
+func foe_fig(f: Dictionary, w: float, is_bust := false, flipped := true, stage := false) -> Control:
+	if str(f.get("fid", "")) != "" and D.FTR.has(str(f["fid"])):
+		return SpriteView.make(str(f["fid"]), w, float(f.get("hu", 0)), flipped, stage)
+	return SamuraiView.make(f["lk"], f["cls"], w, is_bust, "boss" if f["b"] else "foe", flipped, stage)
+
+## A warlord's lines, or null for a normal rival.
+func boss_d(f) -> Variant:
+	if f is Dictionary and f.get("b", false) and f.has("bi"):
+		return D.BOSSD[clampi(int(f["bi"]), 0, D.BOSSD.size() - 1)]
+	return null
+
+## Boss dialogue: a speech box over the battle scene. A tap moves on, and each line also
+## moves on by itself. A line starting with "@" is spoken by the player.
+func talk(stage: Control, f: Dictionary, lines: Array) -> void:
+	if lines.is_empty() or not is_instance_valid(stage):
+		return
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.03, 0.03, 0.86)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 6
+	box.add_theme_stylebox_override("panel", sb)
+	box.anchor_left = 0.04
+	box.anchor_right = 0.96
+	box.anchor_top = 0.95
+	box.anchor_bottom = 0.95
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v)
+	var nm := Label.new()
+	nm.add_theme_font_override("font", UITheme.bold)
+	nm.add_theme_font_size_override("font_size", 17)
+	var tx := Label.new()
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tx.add_theme_font_override("font", UITheme.title)
+	tx.add_theme_font_size_override("font_size", 19)
+	tx.add_theme_color_override("font_color", Color("#fff7e6"))
+	var tp := Label.new()
+	tp.text = "Tap to continue"
+	tp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tp.add_theme_font_size_override("font_size", 13)
+	tp.add_theme_color_override("font_color", Color(1, 0.97, 0.9, 0.6))
+	for l in [nm, tx, tp]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	stage.add_child(box)
+	box.name = "talk"
+	var tapped := [false]
+	var on_tap := func(e: InputEvent):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			tapped[0] = true
+	box.gui_input.connect(on_tap)
+	stage.gui_input.connect(on_tap)
+	for line_t in lines:
+		var me: bool = str(line_t).begins_with("@")
+		var t: String = str(line_t).substr(1) if me else str(line_t)
+		var c := Color("#8fd3ff") if me else Color("#ffd166")
+		nm.text = str(G.S["name"]) if me else str(f["n"])
+		nm.add_theme_color_override("font_color", c)
+		sb.border_color = c if me else Color("#e9c46a")
+		tx.text = t
+		tapped[0] = false
+		var dur := (1600.0 + 45.0 * t.length()) / maxf(1.0, spd * 0.75) / 1000.0
+		var t0 := Time.get_ticks_msec()
+		while not tapped[0] and (Time.get_ticks_msec() - t0) / 1000.0 < dur:
+			await get_tree().process_frame
+			if not is_instance_valid(box):
+				return
+	if stage.gui_input.is_connected(on_tap):
+		stage.gui_input.disconnect(on_tap)
+	box.queue_free()

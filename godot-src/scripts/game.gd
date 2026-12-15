@@ -443,7 +443,7 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	var lt := 1 + D.LATE * maxf(0, z - 14)
 	var lk := look()
 	lk["o"] = rnd(0, 3)
-	var f := {"lk": lk, "cls": "bushi" if b else pick(D.CL.keys()), "n": D.BOSS[int(s / D.BE) - 1] if b else pick(D.GN) + " " + pick(D.FN),
+	var f := {"lk": lk, "cls": "bushi" if b else pick(D.CL.keys()), "n": D.BOSS[clampi(int(s / D.BE) - 1, 0, D.BOSS.size() - 1)] if b else pick(D.GN) + " " + pick(D.FN),
 		"s": s, "z": z, "b": b, "v": v, "tr": []}
 	var hp: float = (30 + 8 * z) * pow(1.028, z) * lt * lpm()
 	var atk: float = (4 + 1.2 * z) * pow(1.02, z) * lt * (1.1 if A >= 5 else 1.0) * lpm()
@@ -452,8 +452,19 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	atk *= v * (1.08 if A >= 2 else 1.0) * ((0.7 + 0.009 * z) if b else 1.0)
 	df *= 1.05 if b else 1.0
 	if b:
-		lk["h"] = 2
-		lk["m"] = 1
+		var bi := clampi(int(s / D.BE) - 1, 0, D.BOSSD.size() - 1)
+		f["bi"] = bi
+		f["ti"] = D.BOSSD[bi]["ti"]
+		f["lk"] = D.BOSSD[bi]["lk"].duplicate()
+	else:
+		# a CraftPix pixel rival for this stretch of the climb
+		var k: String = pick(D.FBAND[clampi(int((s - 1) / D.BE), 0, 4)])
+		var F: Dictionary = D.FTR[k]
+		f["fid"] = k
+		if F.has("hu"):
+			f["hu"] = pick(D.FHUE)
+		if F.has("nm"):
+			f["n"] = pick(F["nm"]) + " the " + F["n"]
 	var nw := 0 if b else (2 if s <= 7 else (1 if s <= 18 else rnd(0, 1)))
 	var ns := (2 if A >= 7 else 1) if b else (rnd(0, 1) if s <= 7 else (1 if s <= 18 else 2))
 	if A >= 3 and nw > 0:

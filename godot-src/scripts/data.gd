@@ -192,3 +192,55 @@ var RT := {
 	"shi": {"k": "忍", "n": "Shinobi", "r": "Spy"},
 }
 var RTK := ["kag", "soh", "wak", "yar", "chu", "shi"]
+
+## Warlords: title, look and lines (BOSSD in js/data/enemies.js). A line starting with "@" is the player's.
+var BOSSD := [
+	{"ti": "Queen of the Mountain Pass",
+		"lk": {"a": "#7a4fa0", "c": "#f4d35e", "s": "#d9a679", "h": 3, "m": 0, "x": 1, "o": 1, "mt": 1},
+		"intro": ["This pass belongs to me. Every traveller pays the toll, in coin or in blood.", "@I carry no coin for bandits.", "Then you will pay the other way."],
+		"rage": "You fight like a real warrior. Good. I was getting bored.",
+		"lose": "Hah... take the pass, then. The road ahead is crueller than I am.",
+		"win": "Another toll paid."},
+	{"ti": "Abbot of the Iron Temple",
+		"lk": {"a": "#4a4a52", "c": "#b87333", "s": "#8d5a3b", "h": 1, "m": 1, "x": 0, "o": 0, "fn": 2, "au": 1},
+		"intro": ["I have broken a hundred blades on this staff. Turn back, child.", "@Then mine will be the hundred and first.", "Pride is the heaviest armour. Let us see you carry it."],
+		"rage": "The iron in me wakes!",
+		"lose": "Your blade is sharper than my faith. Go with the gods.",
+		"win": "Pray for a wiser next life."},
+	{"ti": "Demon King of the Sixth Heaven",
+		"lk": {"a": "#a3262a", "c": "#d9b24c", "s": "#f1d2b3", "h": 2, "m": 1, "x": 0, "o": 2, "cr": 1, "bs": 1, "mt": 1},
+		"intro": ["Kneel, and I may let you carry my banner.", "@I kneel to no warlord.", "Then you will lie down instead."],
+		"rage": "Enough games. Burn it all!",
+		"lose": "So this is how the flame goes out.",
+		"win": "Hang this one's helmet with the others."},
+	{"ti": "The Traitor's Shadow",
+		"lk": {"a": "#2a2a30", "c": "#8f1d2c", "s": "#f1d2b3", "h": 0, "m": 1, "x": 0, "o": 2, "au": 1},
+		"intro": ["You never heard me coming. No one ever does.", "@I hear you now.", "Then listen closely. It is the last thing you will hear."],
+		"rage": "The shadows close in!",
+		"lose": "The shadow fades with the dawn.",
+		"win": "Betrayal is quick. So was your end."},
+	{"ti": "Shogun of the Realm",
+		"lk": {"a": "#e8e4d8", "c": "#d9b24c", "s": "#f1d2b3", "h": 2, "m": 1, "x": 0, "o": 2, "cr": 2, "sun": 1, "fn": 1, "mt": 1, "bs": 1},
+		"intro": ["So the little ronin has climbed my mountain.", "@I came for your seat, Shogun.", "Many came. Their bones hold up my castle walls.", "Draw, and let us end this."],
+		"rage": "You dare wound the Shogun? Feel the might of the realm!",
+		"lose": "The realm is yours. Rule it better than I did.",
+		"win": "The throne remains mine."},
+]
+
+## CraftPix pixel rivals (FTR in js/data/fighters.js): frame counts per animation, 128px frames.
+## "hu": takes a random hue; "nm": yokai names.
+var FTR := {
+	"sam": {"n": "Ashigaru", "hu": 1, "a": {"idle": 6, "attack1": 4, "attack2": 5, "attack3": 4, "block": 2, "hurt": 3, "dead": 6}},
+	"arc": {"n": "Archer", "hu": 1, "a": {"idle": 9, "attack1": 5, "attack2": 5, "attack3": 6, "hurt": 3, "dead": 5}},
+	"cmd": {"n": "Banner captain", "hu": 1, "a": {"idle": 5, "attack1": 4, "attack2": 5, "attack3": 4, "block": 2, "hurt": 2, "dead": 6}},
+	"kar": {"n": "Karasu tengu", "nm": ["Kurohane", "Kagetsume", "Sobo", "Ukiha", "Yamigarasu"], "a": {"idle": 6, "attack1": 6, "attack2": 4, "attack3": 3, "hurt": 3, "dead": 6}},
+	"yam": {"n": "Yamabushi tengu", "nm": ["Tarobo", "Hakuun", "Kongobo", "Akahana", "Sojobo's disciple"], "a": {"idle": 6, "attack1": 3, "attack2": 6, "attack3": 4, "hurt": 3, "dead": 6}},
+	"kit": {"n": "Kitsune", "nm": ["Kuzunoha", "Tamamo", "Byakko", "Akogi", "Kohaku"], "a": {"idle": 8, "attack1": 10, "attack2": 10, "attack3": 7, "hurt": 2, "dead": 10}},
+}
+## Which rivals each stretch of 7 stages can bring.
+var FBAND := [["sam", "sam", "arc"], ["sam", "arc", "cmd"], ["cmd", "arc", "kar"], ["kar", "yam", "cmd"], ["yam", "kit", "kar"]]
+var FHUE := [0, 0, 35, 150, 200, 280, 320]
+
+## The big start button: a kanji and a call to battle.
+var GOQ := [["抜刀", "Draw your blade"], ["出陣", "March to battle"], ["武士道", "Heed the call of Bushidō"], ["剣の道", "Walk the Way of the Sword"]]
+const CREDITS := "Credits · Samurai character art: “Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]. Rival and yokai art: “Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]."

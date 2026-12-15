@@ -3,7 +3,9 @@
 This is Samurai Rank rebuilt in Godot 4.5. It has everything the browser version on your GitHub has:
 
 - the painted ByteBox samurai, recoloured for your look, with your headgear, mask, hair, crests, mantle, back swords, halo and aura drawn on
-- enemies with their own colours and outfits, and dark-red bosses
+- CraftPix pixel rivals that change with each stretch of the climb (ashigaru and archers, banner captains, crow and mountain tengu, then kitsune), with their own attack, hurt and death animations
+- five warlords with their own looks, titles and lines of dialogue before, during and after the duel
+- a big start button with a samurai saying on the Hall and end-of-run screens, and art credits when a run is won or lost
 - one-tap chests with the spinning reveal
 - surprise ambushes and the samurai-era road events
 - legendary boons to pick at the start of a run, with foes 20% stronger for each one you take
@@ -58,7 +60,7 @@ If you'd rather have the Godot build be the main page, rename the current `index
 
 ## 4. Keep the art in the game, not in a public repo
 
-The ByteBox frames are not stored in this repo as loose files. Before you open the project the first time, run this from the repo root to unpack them into `art/painted/`:
+The ByteBox and CraftPix frames are not stored in this repo as loose files. Before you open the project the first time, run this from the repo root to unpack them into `art/painted/` and `art/fighters/`:
 
 ```
 python3 tools/pack_art.py godot
@@ -67,7 +69,7 @@ python3 tools/pack_art.py godot
 Those unpacked files are ignored by git, so they stay on your computer.
 
 
-The ByteBox art may be used in your game, but not shared on its own. An exported game is fine to publish. Don't upload this whole project folder (with `art/`) to a public repo; keep the project on your computer or in a private repo, and publish only the export.
+The ByteBox and CraftPix art may be used in your game, but not shared on its own. An exported game is fine to publish. Don't upload this whole project folder (with `art/`) to a public repo; keep the project on your computer or in a private repo, and publish only the export.
 
 ## What's where
 

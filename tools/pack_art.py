@@ -7,7 +7,7 @@ assets/samurai/idle.webp or assets/fighters/kit/attack1.png.
 
   python3 tools/pack_art.py unpack FOLDER  write the pictures to FOLDER (samurai/, fighters/...)
   python3 tools/pack_art.py pack FOLDER    pack everything under FOLDER into assets/samurai.pak
-  python3 tools/pack_art.py godot          write the samurai frames into godot-src/art/painted
+  python3 tools/pack_art.py godot          write the art into godot-src/art (painted/ and fighters/)
 
 To change the art: unpack to a folder outside the repo, edit, pack, delete the folder.
 Keep unpacked copies out of git. The pack is lightly scrambled, not encrypted.
@@ -59,13 +59,18 @@ def unpack(folder):
 
 
 def godot():
-    out = os.path.join(ROOT, 'godot-src', 'art', 'painted')
+    art = os.path.join(ROOT, 'godot-src', 'art')
+    out = os.path.join(art, 'painted')
     os.makedirs(out, exist_ok=True)
     for rel, data in read():
         if rel.startswith('samurai/'):
             name = rel.split('/')[-1].replace('-groups.webp', '_g.webp')
             open(os.path.join(out, name), 'wb').write(data)
-    print('wrote the samurai frames to', out)
+        elif rel.startswith('fighters/'):
+            path = os.path.join(art, *rel.split('/'))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, 'wb').write(data)
+    print('wrote the samurai and rival frames to', art)
 
 
 if __name__ == '__main__':
