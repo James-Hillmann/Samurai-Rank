@@ -69,8 +69,23 @@ var _t_pos := 0.0
 var _t_last := 0
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and scroll != null and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		if get_node_or_null("word") == null:
+			_t_vel = 0.0
+			scroll.scroll_vertical += int(70 * maxf(1.0, e.factor) * (-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
+			_t_pos = float(scroll.scroll_vertical)
+		return
+	if e is InputEventPanGesture and scroll != null:
+		scroll.scroll_vertical += int(e.delta.y * 18)
+		_t_pos = float(scroll.scroll_vertical)
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
+			# a first finger going down means every earlier one is up, even if the browser lost
+			# that touch's end (a system swipe, the address bar sliding), so never stay stuck on it
+			if e.index == 0 and _t_id != -1:
+				_t_id = -1
+				_t_drag = false
 			if _t_id == -1:
 				_t_id = e.index
 				_t_start = e.position
@@ -123,6 +138,11 @@ func _fling(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		G.save()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		# the browser took the touch away; start fresh with the next one
+		_t_id = -1
+		_t_drag = false
+		_t_vel = 0.0
 
 # ---------------- page frame ----------------
 func _build_frame() -> void:
@@ -192,6 +212,9 @@ func _build_frame() -> void:
 	scroll = ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# the page's own touch-drag would fight ours on phones (it grabs drags that start on text),
+	# so the container takes no pointer input; _input scrolls it for touches, the wheel and trackpads
+	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(scroll)
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
