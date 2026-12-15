@@ -223,5 +223,6 @@ function evPick(i) {
   const m = o[2](c);
   save();
   ui(`<b>${E.t}.</b> ` + m);
+  toTop();
 }
 

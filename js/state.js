@@ -48,7 +48,10 @@ const gps = () =>
   }, 0) *
   (CL[S.cls].idle || 1) *
   (1 + 0.1 * lg("idle") + 0.15 * pk("dojo") + 0.5 * pk("garrison"));
-const tapGold = () => (0.1 + 0.5 * S.tl) * Math.pow(2, Math.floor(S.tl / 5)) * goldMult(),
+// Tap gold at Sharper Focus level t: 0.1 base, +0.5 per level, doubled every 5 levels, then your gold bonuses.
+const tapAt = (t) => (0.1 + 0.5 * t) * Math.pow(2, Math.floor(t / 5)) * goldMult(),
+  tapGold = () => tapAt(S.tl),
+  t2 = (n) => (n < 10 ? n.toFixed(2).replace(/0$/, "") : f1(n)),
   dcost = (i) => Math.round(DB[i][1] * Math.pow(1.15, S.dj[i] || 0)),
   tcost = () => Math.round(30 * Math.pow(1.5, S.tl));
 const lockd = (i) => S.st < CH[i].u,

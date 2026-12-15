@@ -166,6 +166,11 @@ func _layout() -> void:
 	pag_r.scale = Vector2(-1, 1)
 
 # ---------------- building blocks ----------------
+## Jumps to the top when a new screen opens (not when a screen only refreshes).
+func to_top() -> void:
+	scroll.scroll_vertical = 0
+	scroll.set_deferred("scroll_vertical", 0)
+
 func clear(top := false) -> void:
 	gold_rt = null
 	cost_buttons.clear()
@@ -177,8 +182,7 @@ func clear(top := false) -> void:
 		pin_view = null
 		pin_ph = null
 	if top:
-		scroll.scroll_vertical = 0
-		scroll.set_deferred("scroll_vertical", 0)
+		to_top()
 
 func card(parent: Control = null, style: StyleBox = null) -> VBoxContainer:
 	var p := PanelContainer.new()
@@ -291,7 +295,7 @@ func ui(msg := "") -> void:
 	var tabs := hrow(app, 4)
 	for t in [["q", "Quest"], ["d", "Dojo"], ["s", "Shop"], ["g", "Gear"], ["h", "Hero"]]:
 		var key: String = t[0]
-		var b := btn(tabs, t[1], func(): tab = key; ui(), "TabOn" if tab == key else "Tab")
+		var b := btn(tabs, t[1], func(): tab = key; ui(); to_top(), "TabOn" if tab == key else "Tab")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if msg != "":
 		rt(card(), msg)
@@ -500,12 +504,13 @@ func ev_card() -> void:
 		btn(fl, E["o"][i] + ((" · %s gold" % G.fmt(cost)) if cost else ""), func():
 			var m := G.ev_pick(idx)
 			if m != "":
-				ui(m), "" if i == 0 else "AltButton", cost > S["gold"])
+				ui(m)
+				to_top(), "" if i == 0 else "AltButton", cost > S["gold"])
 
 func tab_d() -> void:
 	var S = G.S
 	var c := card()
-	var tb := btn(c, "Train · +%s gold" % G.f1(G.tap_gold()), func():
+	var tb := btn(c, "Train · +%s gold" % G.f2(G.tap_gold()), func():
 		S["gold"] += G.tap_gold()
 		upd(), "BigButton")
 	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -516,7 +521,7 @@ func tab_d() -> void:
 	var u := card()
 	lbl(u, "Dojo upgrades", "H2")
 	var r := hrow(u)
-	rt(r, "Sharper Focus %s\n%s" % [mute("lvl %d" % S["tl"]), mute("+0.5 base gold per tap, and tap gold doubles every 5 levels")])
+	rt(r, "Sharper Focus %s\n%s" % [mute("lvl %d" % S["tl"]), mute("Next level: %s → %s gold per tap. Each level adds 0.5 base gold, your gold bonuses multiply it%s." % [G.f2(G.tap_gold()), G.f2(G.tap_at(int(S["tl"]) + 1)), "" if (int(S["tl"]) + 1) % 5 else ", and this level doubles it"])])
 	btn(r, "%s gold" % G.fmt(G.tcost()), func():
 		if S["gold"] >= G.tcost():
 			S["gold"] -= G.tcost()
@@ -813,7 +818,8 @@ func perk_pick(msg: String) -> void:
 			S["hp"] = maxi(1, roundi(pc * G.stats()["hp"]))
 			S["pend"] -= 1
 			G.save()
-			ui(msg))
+			ui(msg)
+			to_top())
 
 # ---------------- customising ----------------
 func customize_screen() -> void:
@@ -822,7 +828,7 @@ func customize_screen() -> void:
 	var pv := shrine(G.S["lk"], G.S["cls"])
 	var c := card()
 	cust_ui(c, G.S["lk"], func(): G.save(), G.S["cls"], pv)
-	var b := btn(app, "Done", func(): ui())
+	var b := btn(app, "Done", func(): ui(); to_top())
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 ## Adds the shrine preview at this point in the screen; it stays pinned to the top as you scroll.
@@ -1020,8 +1026,8 @@ func create_screen() -> void:
 	go.name = "go"
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
-func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = []) -> void:
-	clear(true)
+func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = [], keep := false) -> void:
+	clear(not keep)
 	var n := sel.size()
 	hero_title(app, "伝説", "Choose your legend")
 	lbl(app, "Start this run with up to %d legendary boons, plus the two boons each one is built on. Every legendary you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
@@ -1046,11 +1052,12 @@ func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Arra
 				s2.erase(key)
 			elif s2.size() < G.LPMAX:
 				s2.append(key)
-			legend_screen(nm, g, cls, lk, s2), "" if on else "AltButton", not on and n >= G.LPMAX)
+			legend_screen(nm, g, cls, lk, s2, true), "" if on else "AltButton", not on and n >= G.LPMAX)
 	var go := btn(app, "Begin the climb" if n else "Begin without a legend", func():
 		G.new_run(nm, g, cls, lk, sel)
 		tab = "q"
-		ui())
+		ui()
+		to_top())
 	go.name = "go"
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -1598,6 +1605,7 @@ func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary) -> void
 			end_run(true, msg)
 		else:
 			ui(msg)
+			to_top()
 	if f["b"]:
 		msg += "\nThe warlord’s treasure is yours."
 		var t := mini(4, int(f["s"] / D.BE))

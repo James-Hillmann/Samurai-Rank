@@ -3,7 +3,9 @@ const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)],
   rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a,
   pick = (a) => a[rnd(0, a.length - 1)],
-  sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  // Jump to the top of the page when a new screen opens (not when a screen only refreshes).
+  toTop = () => window.scrollTo(0, 0);
 const fmt = (n) => {
     n = Math.floor(n);
     return n >= 1e6

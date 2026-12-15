@@ -44,9 +44,11 @@ function lpPick(ns) {
       S.ts = Date.now();
       save();
       ui();
+      toTop();
     };
   };
   draw();
+  toTop();
 }
 const lpTxt = () =>
   lpN()

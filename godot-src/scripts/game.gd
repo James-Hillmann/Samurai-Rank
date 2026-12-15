@@ -26,6 +26,12 @@ func fmt(n) -> String:
 		return "%.1fk" % (v / 1e3)
 	return str(int(v))
 
+func f2(n: float) -> String:
+	if n >= 10:
+		return f1(n)
+	var t := "%.2f" % n
+	return t.substr(0, t.length() - 1) if t.ends_with("0") else t
+
 func f1(n) -> String:
 	return fmt(n) if float(n) >= 100 else "%.1f" % float(n)
 
@@ -124,9 +130,12 @@ func gps() -> float:
 		t += D.DB[i][2] * n * dmul(n)
 	return t * D.CL[S["cls"]].get("idle", 1.0) * (1 + 0.1 * lg("idle") + 0.15 * pk("dojo") + 0.5 * pk("garrison"))
 
-func tap_gold() -> float:
-	var tl := int(S["tl"])
+## Tap gold at Sharper Focus level t: 0.1 base, +0.5 per level, doubled every 5 levels, then your gold bonuses.
+func tap_at(tl: int) -> float:
 	return (0.1 + 0.5 * tl) * pow(2, floor(tl / 5.0)) * gold_mult()
+
+func tap_gold() -> float:
+	return tap_at(int(S["tl"]))
 
 func dcost(i: int) -> int:
 	return roundi(D.DB[i][1] * pow(1.15, int(S["dj"][i])))

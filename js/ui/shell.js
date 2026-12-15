@@ -36,6 +36,7 @@ function ui(msg) {
       (x.onclick = () => {
         tab = x.dataset.t;
         ui();
+        toTop();
       }),
   );
   b();

@@ -30,7 +30,7 @@ function tabD() {
       return `<div class='row' style='padding:6px 0;border-top:1px solid var(--line)'><span>${b[0]} <span class='mute'>×${n}${x > 1 ? " · ×" + x + " bonus" : ""}</span><br><span class='mute'>${f1(b[2] * x)} gold/s each${nm ? " · income doubles at " + nm : ""}</span></span><button class='db' data-i='${i}' data-c='${dcost(i)}'${S.gold < dcost(i) ? " disabled" : ""}>${fmt(dcost(i))} gold</button></div>`;
     }).join("");
   return [
-    `<div class='card' style='text-align:center'><button id='tap' class='big'>Train · +${f1(tapGold())} gold</button><p class='mute'>Training pays only a trickle. The real income comes from your students: each kind doubles its income at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).</p></div><div class='card'><h2>Dojo upgrades</h2><div class='row' style='padding:6px 0'><span>Sharper Focus <span class='mute'>lvl ${S.tl}</span><br><span class='mute'>+0.5 base gold per tap, and tap gold doubles every 5 levels</span></span><button id='tl' data-c='${tcost()}'${S.gold < tcost() ? " disabled" : ""}>${fmt(tcost())} gold</button></div>${rows}<p class='mute'>Income: ${f1(gps())} gold per second.</p></div>`,
+    `<div class='card' style='text-align:center'><button id='tap' class='big'>Train · +${t2(tapGold())} gold</button><p class='mute'>Training pays only a trickle. The real income comes from your students: each kind doubles its income at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).</p></div><div class='card'><h2>Dojo upgrades</h2><div class='row' style='padding:6px 0'><span>Sharper Focus <span class='mute'>lvl ${S.tl}</span><br><span class='mute'>Next level: ${t2(tapGold())} → ${t2(tapAt(S.tl + 1))} gold per tap. Each level adds 0.5 base gold, your gold bonuses multiply it${(S.tl + 1) % 5 ? "" : ", and this level doubles it"}.</span></span><button id='tl' data-c='${tcost()}'${S.gold < tcost() ? " disabled" : ""}>${fmt(tcost())} gold</button></div>${rows}<p class='mute'>Income: ${f1(gps())} gold per second.</p></div>`,
     () => {
       $("#tap").onclick = () => {
         S.gold += tapGold();
@@ -121,9 +121,9 @@ function tabH() {
       $("#cz").onclick = () => {
         $("#app").innerHTML =
           `<h1>Customize</h1><div id='pv'></div><div class='card' id='cu'></div><button id='dn'>Done</button>`;
-        window.scrollTo(0, 0);
+        toTop();
         custUI($("#cu"), S.lk, save, S.cls, $("#pv"));
-        $("#dn").onclick = () => ui();
+        $("#dn").onclick = () => (ui(), toTop());
       };
       $("#rt").onclick = () => {
         const b = $("#rt");

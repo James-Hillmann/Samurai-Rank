@@ -74,6 +74,7 @@ function perkPick(msg) {
         S.pend--;
         save();
         ui(msg);
+        toTop();
       }),
   );
 }

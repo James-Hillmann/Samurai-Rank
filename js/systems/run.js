@@ -10,7 +10,7 @@ const bigGo = (id, q, sub) =>
   `<div class='gowrap'>${"<i class='petal'></i>".repeat(7)}<button id='${id}' class='bigo'><span class='gk'>${q[0]}</span><span class='gt'>${q[1]}</span><span class='gs'>${sub}</span></button></div>`;
 const CREDITS = `<p class='credits'>Credits · Samurai character art: “Samurai Character” by <a href='https://bytebox.itch.io/samurai-character' target='_blank' rel='noopener'>ByteBox</a>. Rival and yokai art: “Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by <a href='https://craftpix.net/' target='_blank' rel='noopener'>CraftPix.net</a>.</p>`;
 function endRun(v, msg, foe) {
-  window.scrollTo(0, 0);
+  toTop();
   M.maxLvl = Math.max(M.maxLvl || 1, S.lvl);
   const h = Math.round(
     (Math.pow(Math.max(0, S.st - 1), 1.2) * 1.4 + (v ? 60 : 0)) * (1 + 0.25 * S.asc),
@@ -35,13 +35,13 @@ function endRun(v, msg, foe) {
   save();
   if (v || !foe) {
     $("#app").innerHTML = info;
-    $("#hh").onclick = () => hall();
+    $("#hh").onclick = () => (hall(), toTop());
     $("#again").onclick = create;
     return;
   }
   $("#app").innerHTML =
     `<div class='death'><div class='dfig'>${fig}<i class='slash'></i></div><div class='dtxt'><div class='kanji'>敗</div><h1>${sn} has fallen</h1><p>${fled ? "You fled the duel. A samurai does not run." : "Slain by a better shogun."}<br><span class='mute'>${fled ? foeN + " stood unbroken." : foeN + " cut you down."}</span>${!fled && bossD(foe) ? `<br><i class='bq'>“${bossD(foe).win}”</i>` : ""}</p><p class='lg'>Try again to become a legend.</p><div class='card'><p class='mute' style='margin:0'>${wins} wins · reached stage ${st} · <b>+${h} Honor</b> (total ${M.honor})</p></div>${bigGo("again", ["七転八起", "Fall seven times, rise eight"], "Rise again · begin a new run")}<div class='gohall'><button class='alt' id='hh'>Return to the Hall</button></div>${CREDITS}</div></div>`;
-  $("#hh").onclick = () => hall();
+  $("#hh").onclick = () => (hall(), toTop());
   $("#again").onclick = create;
 }
 function hall(msg) {
@@ -98,7 +98,7 @@ function create() {
       .join(
         "",
       )}</div></div><div class='card'><h2>Appearance</h2><div id='cu'></div></div><button id='go'>Begin the climb</button>`;
-  window.scrollTo(0, 0);
+  toTop();
   const cu = () => custUI($("#cu"), lk, null, c, $("#pv")),
     sel = (id, f) =>
       $$(id + " .opt").forEach(
