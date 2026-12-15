@@ -1133,3 +1133,101 @@ svg {
 .stage .spr {
   overflow: visible;
 }
+
+/* Live preview while customizing (js/ui/customize.js shrine()). The samurai glows on a sacred
+   shrine stone (an iwakura bound with a shimenawa rope) under a beam of light from above.
+   Sticky, so it stays in view while you scroll through the options. */
+.shrine {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 240px;
+  margin: 0 0 12px;
+  border: 2px solid #c9a227;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 45% at 50% 70%, rgba(255, 214, 140, 0.22), transparent 70%),
+    linear-gradient(#1c0b09, #3a1712 72%, #170907);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.shrine i {
+  position: absolute;
+  pointer-events: none;
+}
+.shrine .beam {
+  left: 50%;
+  top: -12px;
+  width: 250px;
+  height: 250px;
+  transform: translateX(-50%);
+  clip-path: polygon(41% 0, 59% 0, 90% 100%, 10% 100%);
+  background: linear-gradient(
+    rgba(255, 249, 225, 0.85),
+    rgba(255, 230, 165, 0.35) 55%,
+    rgba(255, 220, 150, 0) 92%
+  );
+  filter: blur(3px);
+  animation: beam 4s ease-in-out infinite;
+}
+@keyframes beam {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.shrine .halo {
+  left: 50%;
+  bottom: 50px;
+  width: 210px;
+  height: 180px;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 238, 185, 0.55), rgba(255, 210, 120, 0.16) 62%, transparent);
+}
+.shrine .stone {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 190px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.shrine .sfig {
+  position: absolute;
+  left: 50%;
+  bottom: 66px;
+  width: 92px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 6px rgba(255, 228, 165, 0.9)) drop-shadow(0 0 16px rgba(255, 200, 120, 0.45));
+}
+.shrine .mote {
+  top: 10px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff3c4;
+  opacity: 0;
+  animation: mote 5s linear infinite;
+}
+.shrine .mote:nth-of-type(3) { left: 44%; animation-delay: 0s; }
+.shrine .mote:nth-of-type(4) { left: 53%; animation-delay: 0.9s; }
+.shrine .mote:nth-of-type(5) { left: 48%; animation-delay: 1.8s; }
+.shrine .mote:nth-of-type(6) { left: 57%; animation-delay: 2.7s; }
+.shrine .mote:nth-of-type(7) { left: 41%; animation-delay: 3.4s; }
+.shrine .mote:nth-of-type(8) { left: 51%; animation-delay: 4.2s; }
+@keyframes mote {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(150px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shrine .beam,
+  .shrine .mote {
+    animation: none;
+  }
+}

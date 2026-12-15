@@ -10,6 +10,7 @@ const bigGo = (id, q, sub) =>
   `<div class='gowrap'>${"<i class='petal'></i>".repeat(7)}<button id='${id}' class='bigo'><span class='gk'>${q[0]}</span><span class='gt'>${q[1]}</span><span class='gs'>${sub}</span></button></div>`;
 const CREDITS = `<p class='credits'>Credits · Samurai character art: “Samurai Character” by <a href='https://bytebox.itch.io/samurai-character' target='_blank' rel='noopener'>ByteBox</a>. Rival and yokai art: “Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by <a href='https://craftpix.net/' target='_blank' rel='noopener'>CraftPix.net</a>.</p>`;
 function endRun(v, msg, foe) {
+  window.scrollTo(0, 0);
   M.maxLvl = Math.max(M.maxLvl || 1, S.lvl);
   const h = Math.round(
     (Math.pow(Math.max(0, S.st - 1), 1.2) * 1.4 + (v ? 60 : 0)) * (1 + 0.25 * S.asc),
@@ -87,7 +88,7 @@ function create() {
     c = "ronin",
     lk = Object.assign({ a: ARM[0], c: ACC[0], s: SKIN[0], h: 0, x: 1, m: 0 }, M.lk || {});
   $("#app").innerHTML =
-    `<div class='hero'><h1>Create your samurai</h1></div><div class='card'><h2>Name</h2><input id='nm' maxlength='14' placeholder='Your name' style='font:inherit;padding:8px;width:100%;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px'></div><div class='card'><h2>Gender</h2><div class='row' id='gs'><button class='opt on' data-v='Woman'>Woman</button><button class='opt' data-v='Man'>Man</button></div></div><div class='card'><h2>Samurai type</h2><div class='row' id='cs'>${Object.entries(
+    `<div class='hero'><h1>Create your samurai</h1></div><div id='pv'></div><div class='card'><h2>Name</h2><input id='nm' maxlength='14' placeholder='Your name' style='font:inherit;padding:8px;width:100%;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px'></div><div class='card'><h2>Gender</h2><div class='row' id='gs'><button class='opt on' data-v='Woman'>Woman</button><button class='opt' data-v='Man'>Man</button></div></div><div class='card'><h2>Samurai type</h2><div class='row' id='cs'>${Object.entries(
       CL,
     )
       .map(
@@ -97,7 +98,8 @@ function create() {
       .join(
         "",
       )}</div></div><div class='card'><h2>Appearance</h2><div id='cu'></div></div><button id='go'>Begin the climb</button>`;
-  const cu = () => custUI($("#cu"), lk, null, c),
+  window.scrollTo(0, 0);
+  const cu = () => custUI($("#cu"), lk, null, c, $("#pv")),
     sel = (id, f) =>
       $$(id + " .opt").forEach(
         (b) =>

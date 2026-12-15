@@ -120,8 +120,9 @@ function tabH() {
     () => {
       $("#cz").onclick = () => {
         $("#app").innerHTML =
-          `<h1>Customize</h1><div class='card' id='cu'></div><button id='dn'>Done</button>`;
-        custUI($("#cu"), S.lk, save, S.cls);
+          `<h1>Customize</h1><div id='pv'></div><div class='card' id='cu'></div><button id='dn'>Done</button>`;
+        window.scrollTo(0, 0);
+        custUI($("#cu"), S.lk, save, S.cls, $("#pv"));
         $("#dn").onclick = () => ui();
       };
       $("#rt").onclick = () => {

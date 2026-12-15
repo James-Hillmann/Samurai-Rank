@@ -15,6 +15,8 @@ var cost_buttons: Array = []
 var _acc := 0.0
 var _tk := 0
 var _test = null
+var pin_view = null   # the shrine preview, pinned to the top while customising
+var pin_ph: Control = null
 
 const COL_W := 560.0
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 		_test.run(self)
 
 func _process(delta: float) -> void:
+	_pin()
 	_acc += delta
 	if _acc >= 1.0:
 		_acc = 0.0
@@ -169,8 +172,13 @@ func clear(top := false) -> void:
 	for c in app.get_children():
 		app.remove_child(c)
 		c.queue_free()
+	if pin_view != null:
+		pin_view.queue_free()
+		pin_view = null
+		pin_ph = null
 	if top:
 		scroll.scroll_vertical = 0
+		scroll.set_deferred("scroll_vertical", 0)
 
 func card(parent: Control = null, style: StyleBox = null) -> VBoxContainer:
 	var p := PanelContainer.new()
@@ -811,17 +819,42 @@ func perk_pick(msg: String) -> void:
 func customize_screen() -> void:
 	clear(true)
 	lbl(app, "Customize", "H1")
+	var pv := shrine(G.S["lk"], G.S["cls"])
 	var c := card()
-	cust_ui(c, G.S["lk"], func(): G.save(), G.S["cls"])
+	cust_ui(c, G.S["lk"], func(): G.save(), G.S["cls"], pv)
 	var b := btn(app, "Done", func(): ui())
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
-func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String) -> void:
+## Adds the shrine preview at this point in the screen; it stays pinned to the top as you scroll.
+func shrine(l: Dictionary, cls: String) -> ShrineView:
+	pin_ph = Control.new()
+	pin_ph.name = "pv"
+	pin_ph.custom_minimum_size = Vector2(0, ShrineView.H)
+	pin_ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	app.add_child(pin_ph)
+	var v := ShrineView.make(l, cls)
+	v.name = "shrine"
+	column.add_child(v)
+	pin_view = v
+	_pin()
+	return v
+
+func _pin() -> void:
+	if pin_view == null or pin_ph == null:
+		return
+	var o: Vector2 = pin_ph.global_position - column.global_position
+	pin_view.position = Vector2(o.x, maxf(0.0, o.y))
+	pin_view.size = Vector2(pin_ph.size.x, ShrineView.H)
+
+func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = null) -> void:
 	for ch in el.get_children():
 		el.remove_child(ch)
 		ch.queue_free()
-	var redo := func(): cust_ui(el, l, cb, cls); if cb.is_valid(): cb.call()
-	centered(el, SamuraiView.make(l, cls if cls != "" else "ronin", 110, false))
+	var redo := func(): cust_ui(el, l, cb, cls, pv); if cb.is_valid(): cb.call()
+	if pv != null:
+		pv.set_look(l, cls)
+	else:
+		centered(el, SamuraiView.make(l, cls if cls != "" else "ronin", 110, false))
 	lbl(el, "Quick looks", "Mute")
 	var pf := flow(el)
 	for p in D.PRE:
@@ -935,6 +968,7 @@ func create_screen() -> void:
 			lk[k] = G.M["lk"][k]
 	lk["h"] = 0
 	lbl(app, "Create your samurai", "H1", true)
+	var pv := shrine(lk, cls[0])
 	var nc := card()
 	lbl(nc, "Name", "H2")
 	var nm := LineEdit.new()
@@ -953,7 +987,7 @@ func create_screen() -> void:
 	var cu := VBoxContainer.new()
 	cu.add_theme_constant_override("separation", 6)
 	ap.add_child(cu)
-	var refresh_cu := func(): cust_ui(cu, lk, Callable(), cls[0])
+	var refresh_cu := func(): cust_ui(cu, lk, Callable(), cls[0], pv)
 	var gbtns := []
 	for v in ["Woman", "Man"]:
 		var val: String = v

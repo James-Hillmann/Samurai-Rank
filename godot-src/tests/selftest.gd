@@ -54,6 +54,12 @@ func run(main) -> void:
 	await shot("hall")
 	m.create_screen()
 	await shot("create")
+	print("PREVIEW create ", m.pin_view != null, " at top ", m.scroll.scroll_vertical, " y ", m.pin_view.position.y)
+	m.scroll.scroll_vertical = 900
+	await wait(0.3)
+	m._pin()
+	print("PINNED y ", m.pin_view.position.y, " scroll ", m.scroll.scroll_vertical)
+	await shot("create_scrolled")
 	press("Begin the climb")
 	await shot("legend_none")
 	press("Take")
@@ -80,6 +86,9 @@ func run(main) -> void:
 	await shot("customize")
 	press("Horned war hat")
 	press("Long")
+	m.scroll.scroll_vertical = 700
+	await wait(0.3)
+	print("PREVIEW look h ", G.S["lk"]["h"], " shown ", m.pin_view.vm.look["h"], " y ", m.pin_view.position.y)
 	await shot("customize_after")
 	# a road event and an ambush
 	G.S["ev"] = "monk"; m.tab = "q"; m.ui()
