@@ -1,0 +1,5 @@
+# Credits
+
+- **Samurai character art:** "Samurai Character" by ByteBox (https://bytebox.itch.io/samurai-character). Free for personal and commercial projects and may be edited; the art may not be resold, redistributed or repackaged on its own or uploaded to asset stores. The frames here are recoloured and trimmed for this game.
+- **Fonts:** Noto Serif and Shippori Mincho, both under the SIL Open Font License 1.1 (see `fonts/OFL-NotoSerif.txt` and `fonts/OFL-ShipporiMincho.txt`). Shippori Mincho is cut down to the letters and kanji the game uses.
+- **Battle scene, chest rays, wave pattern, lantern and pagodas:** made for Samurai Rank.

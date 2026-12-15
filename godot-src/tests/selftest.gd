@@ -1,0 +1,285 @@
+extends RefCounted
+## Runs through every screen, plays fights and a chest, and saves screenshots.
+## Start with:  godot --path . -- --selftest
+
+var m
+var out = "/tmp/shots/"
+var n = 0
+var errs: Array = []
+
+func shot(name: String) -> void:
+	print("shot wait ", name)
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	print("shot frames ok")
+	await RenderingServer.frame_post_draw
+	n += 1
+	var img: Image = m.get_viewport().get_texture().get_image()
+	img.save_png(out + "%02d_%s.png" % [n, name])
+	print("SHOT ", name)
+
+func find_btn(node: Node, text: String) -> Button:
+	for c in node.get_children():
+		if c is Button and c.visible and (c.text == text or c.text.begins_with(text)):
+			return c
+		var r = find_btn(c, text)
+		if r:
+			return r
+	return null
+
+func press(text: String) -> bool:
+	var b = find_btn(m.app, text)
+	if b == null:
+		errs.append("no button: " + text)
+		print("NO BUTTON ", text)
+		return false
+	b.pressed.emit()
+	return true
+
+func wait(s: float) -> void:
+	await m.get_tree().create_timer(s).timeout
+
+func run(main) -> void:
+	m = main
+	print("SELFTEST START")
+	DirAccess.make_dir_recursive_absolute(out)
+	var w = m.get_window()
+	pass
+	await wait(0.3)
+	G.S = null
+	G.M = {"honor": 40, "best": 0, "leg": {}, "asc": 0, "ascMax": 1, "maxLvl": 1, "spd": 3}
+	print("before hall")
+	m.hall()
+	print("after hall")
+	await shot("hall")
+	m.create_screen()
+	await shot("create")
+	press("Begin the climb")
+	await shot("legend_none")
+	press("Take")
+	await wait(0.05)
+	var takes = []
+	for b in m.app.find_children("*", "Button", true, false):
+		if b.text == "Take":
+			takes.append(b)
+	takes[2].pressed.emit()
+	await shot("legend_two")
+	press("Begin the climb")
+	print("LP ", G.S["lp"], " PK ", G.S["pk"], " lpm ", G.lpm())
+	m.ui()
+	await shot("quest")
+	m.tab = "d"; m.ui()
+	await shot("dojo")
+	press("Train")
+	print("TAP gold ", G.S["gold"])
+	m.tab = "s"; G.S["gold"] = 50000.0; m.ui()
+	await shot("shop")
+	m.tab = "h"; m.ui()
+	await shot("hero")
+	m.customize_screen()
+	await shot("customize")
+	press("Horned war hat")
+	press("Long")
+	await shot("customize_after")
+	# a road event and an ambush
+	G.S["ev"] = "monk"; m.tab = "q"; m.ui()
+	await shot("event")
+	press(D.EV["monk"]["o"][0])
+	await shot("event_after")
+	G.S["ev"] = ""
+	G.S["st"] = 6
+	var f = G.mk(6, false, 1.0)
+	f["amb"] = 1
+	f["tag"] = "Ambush"
+	G.S["riv"] = [f]
+	m.ui()
+	await shot("ambush")
+	# fights
+	G.S["lvl"] = 12
+	G.S["w"] = G.gen(3, "w", 12)
+	G.S["a"] = G.gen(3, "a", 12)
+	G.S["hp"] = G.stats()["hp"]
+	G.S["riv"] = null
+	G.S["st"] = 4
+	m.ui()
+	m.fight(0)
+	await wait(1.4)
+	await shot("fight")
+	while m.busy:
+		await wait(0.2)
+	await wait(0.3)
+	await shot("after_fight")
+	if G.S != null and G.S["pend"] > 0:
+		await shot("perk_pick")
+		press("Take")
+		await wait(0.1)
+	# chest
+	if G.S != null:
+		G.S["gold"] = 50000.0
+		G.S["st"] = 20
+		m.buy(2)
+		await wait(0.3)
+		await shot("chest_closed")
+		m.chest_tapped = true
+		await wait(1.1)
+		await shot("chest_open")
+		await wait(8.0)
+		await shot("chest_done")
+		press("Collect")
+		m.tab = "g"; m.ui()
+		await shot("gear")
+		# new gear slots, forge and reforge
+		var by = {}
+		for it in G.S["inv"]:
+			by[it["s"]] = by.get(it["s"], 0) + 1
+		print("INV BY SLOT ", by)
+		G.S["inv"].append(G.gen(4, "k", G.S["lvl"]))
+		G.S["inv"].append(G.gen(5, "o", G.S["lvl"]))
+		var st0 = G.stats()
+		m.gf = "k"; m.ui()
+		press("Equip")
+		m.gf = "o"; m.ui()
+		press("Equip")
+		m.gf = "all"; m.ui()
+		print("EQUIP k ", G.S.get("k") != null, " o ", G.S.get("o") != null, " stats ", st0, " -> ", G.stats(), " goldmult ", G.gold_mult())
+		var a0 = G.stats()["atk"]
+		press("Forge +1")
+		print("FORGE f ", G.S["w"].get("f", 0), " atk ", a0, " -> ", G.stats()["atk"])
+		await shot("gear_slots")
+		m.reforge_screen("o")
+		await shot("reforge")
+		press("Keep the new one")
+		print("REFORGE rf ", G.S["o"].get("rf", 0))
+		# scouts and bribes
+		G.S["st"] = 9
+		G.S["ev"] = ""
+		G.S["riv"] = [G.mk(9, false, 0.9), G.mk(9, false, 1.0), G.mk(9, false, 1.15)]
+		m.tab = "q"; m.ui()
+		var n0 = G.S["riv"][0]["n"] + G.S["riv"][1]["n"]
+		press("Send scouts")
+		var hp0 = G.S["riv"][1]["hp"]
+		var bb = []
+		for b in m.app.find_children("*", "Button", true, false):
+			if b.text.begins_with("Bribe"):
+				bb.append(b)
+		bb[1].pressed.emit()
+		print("SCOUT changed ", n0 != G.S["riv"][0]["n"] + G.S["riv"][1]["n"], " BRIBE hp ", hp0, " -> ", G.S["riv"][1]["hp"])
+		await shot("quest_bribe")
+		var fa = G.mk(9, false, 1.0)
+		fa["amb"] = 1
+		fa["tag"] = "Ambush"
+		G.S["riv"] = [fa]
+		m.ui()
+		await shot("ambush_pay")
+		press("Pay them off")
+		print("PAID stage ", G.S["st"])
+		# temple and merchant
+		m.tab = "s"; m.ui()
+		var h0 = G.M["honor"]
+		press("+")
+		print("TEMPLE honor ", h0, " -> ", G.M["honor"])
+		await shot("temple")
+		G.S["ev"] = "merchant"
+		G.S["mi"] = null
+		m.tab = "q"; m.ui()
+		await shot("merchant")
+		var ni = G.S["inv"].size()
+		press("Buy it")
+		print("MERCHANT inv ", ni, " -> ", G.S["inv"].size(), " mi ", G.S.get("mi"))
+		G.S["ev"] = ""
+		# retainers
+		G.S["gold"] = 1e7
+		G.S["pend"] = 0
+		m.tab = "s"; m.ui()
+		var hb = []
+		for b in m.app.find_children("*", "Button", true, false):
+			if b.text.begins_with("Hire"):
+				hb.append(b)
+		hb[3].pressed.emit()
+		var hb2 = []
+		for b in m.app.find_children("*", "Button", true, false):
+			if b.text.begins_with("Hire"):
+				hb2.append(b)
+		hb2[1].pressed.emit()
+		press("Train")
+		print("RETAINERS rt ", G.S.get("rt"), " n ", G.rt_n(), " hire disabled ", find_btn(m.app, "Hire").disabled)
+		await shot("retainers")
+		G.S["rt"] = {"yar": 5, "wak": 3, "kag": 2, "soh": 3, "shi": 3, "chu": 3}
+		print("RT values yar ", G.rt_v("yar"), " shiS ", G.rt_v("shiS"), " chuG ", G.rt_v("chuG"))
+		G.S["rt"] = {"yar": 5, "kag": 2}
+		G.S["kgu"] = 0
+		var fk = G.mk(G.S["st"], false, 0.6)
+		fk["amb"] = 1
+		G.S["riv"] = [fk]
+		G.S["hp"] = 1
+		m.tab = "q"; m.ui()
+		m.fight(0)
+		await wait(1.6)
+		await shot("retainer_fight")
+		var t0 = 0.0
+		while m.busy and t0 < 30.0:
+			await wait(0.2)
+			t0 += 0.2
+		print("KAGEMUSHA kgu ", G.S.get("kgu") if G.S else "dead", " alive ", G.S != null)
+		if G.S != null:
+			G.S["pend"] = 0
+			m.tab = "s"; m.ui()
+			await shot("retainers_used")
+	# boss fight
+	if G.S != null:
+		G.S["st"] = 7
+		G.S["riv"] = null
+		G.S["pend"] = 0
+		G.S["hp"] = G.stats()["hp"]
+		m.tab = "q"; m.ui()
+		await shot("boss_card")
+		m.fight(0)
+		await wait(1.5)
+		await shot("boss_fight")
+		while m.busy:
+			await wait(0.2)
+		await wait(1.0)
+		await shot("after_boss")
+		if m.chest_tapped == false and find_btn(m.app, "Collect") == null:
+			pass
+	# death
+	if G.S == null:
+		G.new_run("Tester", "Man", "bushi", {"a": D.ARM[2], "c": D.ACC[1], "s": D.SKIN[1], "h": 1, "x": 0, "m": 0})
+	G.S["st"] = 30
+	G.S["riv"] = null
+	G.S["pend"] = 0
+	G.S["ev"] = ""
+	m.tab = "q"; m.ui()
+	m.fight(0)
+	while m.busy:
+		await wait(0.2)
+	await wait(3.2)
+	await shot("death")
+	# victory
+	G.new_run("Hana", "Woman", "merchant", {"a": D.ARM[1], "c": D.ACC[2], "s": D.SKIN[0], "h": 3, "x": 1, "m": 0})
+	m.end_run(true, "The last warlord falls.")
+	await shot("victory")
+	# rules self-check: many stages of rival generation and events
+	G.new_run("Sim", "Woman", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}, ["garrison"])
+	var amb = 0
+	var evs = 0
+	var boss = 0
+	for i in 300:
+		G.S["st"] = 1 + i % 35
+		G.S["riv"] = null
+		G.S["ev"] = ""
+		var r = G.new_riv()
+		if r[0].get("amb", 0):
+			amb += 1
+		if r[0]["b"]:
+			boss += 1
+		if str(G.S.get("ev", "")) != "":
+			evs += 1
+			var k: String = G.S["ev"]
+			for o in D.EV[k]["o"].size():
+				G.S["ev"] = k
+				G.S["gold"] = 1e6
+				G.ev_pick(o)
+	print("SIM ambush ", amb, " events ", evs, " boss ", boss, " gold ", G.S["gold"] if G.S else -1)
+	print("SELFTEST DONE errors: ", errs)
+	m.get_tree().quit()

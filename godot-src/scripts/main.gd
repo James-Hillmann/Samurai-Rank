@@ -1,0 +1,1632 @@
+extends Control
+## Samurai Rank: every screen of the game. Each screen is rebuilt from the game state, like the browser version.
+
+var app: VBoxContainer
+var scroll: ScrollContainer
+var column: Control
+var paper: Panel
+var pag_l: Control
+var pag_r: Control
+var tab := "q"
+var busy := false
+var spd := 1
+var gold_rt: RichTextLabel = null
+var cost_buttons: Array = []
+var _acc := 0.0
+var _tk := 0
+var _test = null
+
+const COL_W := 560.0
+
+func _ready() -> void:
+	randomize()
+	theme = UITheme.build()
+	_build_frame()
+	G.load_game()
+	spd = int(G.M.get("spd", 1))
+	if G.S != null and str(G.S.get("inf", "")) != "":
+		var fn: String = G.S["inf"]
+		G.S["losses"] += 1
+		end_run(false, "", {"n": fn, "fled": true})
+	elif G.S != null:
+		var dt := minf(Time.get_unix_time_from_system() - float(G.S["ts"]), 7200.0)
+		var g := G.gps() * dt
+		var away := ""
+		if dt > 60 and g >= 1:
+			G.S["gold"] += g
+			away = "While you were away, your dojo earned %s gold." % G.fmt(g)
+		G.S["ts"] = Time.get_unix_time_from_system()
+		ui(away)
+	else:
+		hall()
+	if "--selftest" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/selftest.gd"):
+		_test = load("res://tests/selftest.gd").new()
+		_test.run(self)
+
+func _process(delta: float) -> void:
+	_acc += delta
+	if _acc >= 1.0:
+		_acc = 0.0
+		if G.S != null:
+			G.idle_tick()
+			upd()
+			_tk += 1
+			if _tk % 5 == 0:
+				G.save()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		G.save()
+
+# ---------------- page frame ----------------
+func _build_frame() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := TextureRect.new()
+	bg.texture = load("res://art/seigaiha.png")
+	bg.stretch_mode = TextureRect.STRETCH_TILE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.scale = Vector2(0.5, 0.5)
+	bg.name = "bg"
+	add_child(bg)
+	var vg := TextureRect.new()
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	gr.colors = PackedColorArray([Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), Color(0, 0, 0, 0.35)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = gr
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	vg.texture = gt
+	vg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vg.stretch_mode = TextureRect.STRETCH_SCALE
+	vg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(vg)
+	for side in [0, 1]:
+		var pil := ColorRect.new()
+		pil.color = Color("#24100f")
+		pil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pil.anchor_top = 0
+		pil.anchor_bottom = 1
+		pil.anchor_left = side
+		pil.anchor_right = side
+		pil.offset_left = -22 if side else 0
+		pil.offset_right = 0 if side else 22
+		add_child(pil)
+		var rim := ColorRect.new()
+		rim.color = UITheme.RIM
+		rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rim.anchor_bottom = 1
+		rim.anchor_left = side
+		rim.anchor_right = side
+		rim.offset_left = -25 if side else 22
+		rim.offset_right = -22 if side else 25
+		add_child(rim)
+	pag_l = FX.Pagoda.new()
+	pag_r = FX.Pagoda.new()
+	for p in [pag_l, pag_r]:
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.modulate.a = 0.9
+		add_child(p)
+	column = Control.new()
+	add_child(column)
+	paper = Panel.new()
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = UITheme.BG
+	ps.border_color = UITheme.RIM
+	ps.border_width_left = 3
+	ps.border_width_right = 3
+	ps.shadow_color = Color(0, 0, 0, 0.45)
+	ps.shadow_size = 30
+	paper.add_theme_stylebox_override("panel", ps)
+	paper.set_anchors_preset(Control.PRESET_FULL_RECT)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(paper)
+	scroll = ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var root := VBoxContainer.new()
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 0)
+	scroll.add_child(root)
+	var hd := FX.Header.new()
+	hd.custom_minimum_size = Vector2(0, 166)
+	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hd)
+	var mg := MarginContainer.new()
+	for k in ["margin_left", "margin_right"]:
+		mg.add_theme_constant_override(k, 16)
+	mg.add_theme_constant_override("margin_bottom", 28)
+	root.add_child(mg)
+	app = VBoxContainer.new()
+	app.add_theme_constant_override("separation", 10)
+	mg.add_child(app)
+	resized.connect(_layout)
+	_layout()
+
+func _layout() -> void:
+	var bgn: Control = get_node("bg")
+	bgn.position = Vector2.ZERO
+	bgn.size = size * 2.0
+	var w := minf(size.x, COL_W)
+	column.position = Vector2((size.x - w) / 2.0, 0)
+	column.size = Vector2(w, size.y)
+	var show := size.x > COL_W + 340
+	for p in [pag_l, pag_r]:
+		p.visible = show
+		p.size = Vector2(150, 300)
+		p.position.y = size.y - 300
+	pag_l.position.x = 30
+	pag_r.position.x = size.x - 30
+	pag_r.scale = Vector2(-1, 1)
+
+# ---------------- building blocks ----------------
+func clear(top := false) -> void:
+	gold_rt = null
+	cost_buttons.clear()
+	for c in app.get_children():
+		app.remove_child(c)
+		c.queue_free()
+	if top:
+		scroll.scroll_vertical = 0
+
+func card(parent: Control = null, style: StyleBox = null) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style if style else UITheme.card_style())
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	(parent if parent else app).add_child(p)
+	return v
+
+func lbl(parent: Control, t: String, variation := "", center := false) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF if variation == "Kanji" else TextServer.AUTOWRAP_WORD_SMART
+	if variation != "":
+		l.theme_type_variation = variation
+	if center:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+func rt(parent: Control, t: String, sz := 0, center := false) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	if sz:
+		r.add_theme_font_size_override("normal_font_size", sz)
+		r.add_theme_font_size_override("bold_font_size", sz)
+	r.text = ("[center]%s[/center]" % t) if center else t
+	parent.add_child(r)
+	return r
+
+func mute(t: String) -> String:
+	return "[color=#6b5f50][font_size=%d]%s[/font_size][/color]" % [UITheme.MUTE_SIZE, t]
+
+func btn(parent: Control, t: String, cb: Callable, variation := "", disabled := false, cost := -1) -> Button:
+	var b := Button.new()
+	b.text = t
+	if variation != "":
+		b.theme_type_variation = variation
+	b.disabled = disabled
+	b.pressed.connect(cb)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(b)
+	if cost >= 0:
+		cost_buttons.append([b, cost])
+	return b
+
+func hrow(parent: Control, sep := 8) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", sep)
+	parent.add_child(h)
+	return h
+
+func flow(parent: Control) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 8)
+	parent.add_child(f)
+	return f
+
+func line(parent: Control) -> void:
+	var r := ColorRect.new()
+	r.color = UITheme.LINE
+	r.custom_minimum_size = Vector2(0, 1)
+	parent.add_child(r)
+
+func centered(parent: Control, c: Control) -> void:
+	var cc := CenterContainer.new()
+	cc.add_child(c)
+	parent.add_child(cc)
+
+func hex(c: String) -> Color:
+	return Color.html(c)
+
+func upd() -> void:
+	if G.S == null:
+		return
+	if is_instance_valid(gold_rt):
+		gold_rt.text = "[right]Gold [b]%s[/b] %s[/right]" % [G.fg(G.S["gold"]), mute("+" + G.f1(G.gps()) + "/s")]
+	for bc in cost_buttons:
+		if is_instance_valid(bc[0]):
+			bc[0].disabled = G.S["gold"] < bc[1]
+
+# ---------------- main game screen ----------------
+func ui(msg := "") -> void:
+	var S = G.S
+	if S == null:
+		hall()
+		return
+	if S["pend"] > 0:
+		perk_pick(msg)
+		return
+	var st := G.stats()
+	S["hp"] = mini(S["hp"], st["hp"])
+	clear()
+	var top := hrow(card())
+	var tl := lbl(top, "Stage %d / %d" % [S["st"], D.NS], "H2")
+	tl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var ol := lbl(top, "One life", "Mute", true)
+	ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gold_rt = rt(top, "")
+	gold_rt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tabs := hrow(app, 4)
+	for t in [["q", "Quest"], ["d", "Dojo"], ["s", "Shop"], ["g", "Gear"], ["h", "Hero"]]:
+		var key: String = t[0]
+		var b := btn(tabs, t[1], func(): tab = key; ui(), "TabOn" if tab == key else "Tab")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if msg != "":
+		rt(card(), msg)
+	match tab:
+		"q": tab_q()
+		"d": tab_d()
+		"s": tab_s()
+		"g": tab_g()
+		"h": tab_h()
+	upd()
+	G.save()
+
+func portrait(parent: Control, w: float, is_bust := true) -> SamuraiView:
+	var S = G.S
+	var v := SamuraiView.make(S["lk"], S["cls"], w, is_bust)
+	parent.add_child(v)
+	return v
+
+func tab_q() -> void:
+	var S = G.S
+	var st := G.stats()
+	if S["riv"] == null:
+		S["riv"] = G.new_riv()
+	var R: Array = S["riv"]
+	var amb: bool = int(R[0].get("amb", 0)) == 1
+	var p: float = (0.2 if S["asc"] >= 4 else 0.3) + 0.2 * G.pk("meditate")
+	var c := card()
+	var h := hrow(c, 14)
+	var pv := portrait(h, 70)
+	pv.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(info)
+	rt(info, "[font=res://fonts/ShipporiMincho-Bold.ttf][b]%s[/b][/font] %s" % [G.esc(S["name"]), mute("%s · %s · Level %d" % [D.CL[S["cls"]]["n"], G.rk(), S["lvl"]])])
+	info.add_child(FX.Bar.new(float(S["hp"]) / st["hp"], UITheme.HP))
+	lbl(info, "Health %d / %d" % [S["hp"], st["hp"]], "Mute")
+	info.add_child(FX.Bar.new(minf(1.0, float(S["xp"]) / G.need()), UITheme.GOLD))
+	lbl(info, "XP %d / %d" % [S["xp"], G.need()], "Mute")
+	var rr := hrow(c)
+	lbl(rr, "One rest is allowed between battles.", "Mute")
+	btn(rr, "Rest (+%d%%)" % roundi(p * 100) if S["rest"] else "Rest (used)", func():
+		var m: int = st["hp"]
+		S["hp"] = mini(m, S["hp"] + ceili(m * p))
+		S["rest"] = 0
+		ui("You rest and recover some health."), "", not (S["rest"] and S["hp"] < st["hp"] and not amb))
+	if str(S.get("ev", "")) != "" and D.EV.has(S["ev"]):
+		ev_card()
+		return
+	S["ev"] = ""
+	var oc := card()
+	if amb:
+		var hh := hrow(oc)
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hh.add_child(tv)
+		lbl(tv, "Ambush!", "H2")
+		lbl(tv, D.AMB[S["st"] % D.AMB.size()])
+		var kj := lbl(hh, "襲", "Kanji")
+		kj.add_theme_font_size_override("font_size", 48)
+		kj.size_flags_horizontal = Control.SIZE_SHRINK_END
+		kj.modulate.a = 0.85
+		lbl(oc, "No choosing this time. They strike first, but the reward is half again as big.", "Mute")
+	else:
+		lbl(oc, "Boss duel" if S["st"] % D.BE == 0 else "Choose your opponent", "H2")
+	for i in R.size():
+		var f: Dictionary = R[i]
+		line(oc)
+		var row := hrow(oc, 10)
+		var fv := SamuraiView.make(f["lk"], f["cls"], 70.0 if f["b"] else 56.0, not f["b"], "boss" if f["b"] else "foe", true)
+		fv.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(fv)
+		var elv := maxi(1, roundi(f["s"] * 1.1 * f["v"]))
+		var t := "[b]%s[/b] %s\n[color=#8b2a24][b]%sLevel %d[/b][/color]\n%s" % [f["n"], mute("(%s) · %s" % [D.CL[f["cls"]]["n"], f["tag"]]), "BOSS · " if f["b"] else "", elv,
+			mute("Health %d%s · Power %d\nReward %s gold, %s XP%s" % [f["hp"], " (bribed)" if int(f.get("br", 0)) else "", G.pw(f["hp"], f["atk"], f["def"]), G.fmt(G.rg(f)), G.fmt(G.rx(f)), ("\n" + G.tr_txt(f)) if f["tr"].size() else ""])]
+		rt(row, t)
+		var idx: int = i
+		var bc := VBoxContainer.new()
+		bc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bc)
+		btn(bc, "Defend yourself" if amb else "Fight", func(): fight(idx))
+		if not amb and not int(f.get("br", 0)):
+			var bco := G.bcost(f)
+			btn(bc, "Bribe · %s" % G.fmt(bco), func():
+				var m := G.bribe(idx)
+				if m != "":
+					ui(m), "AltButton", S["gold"] < bco, bco)
+	road_row(oc, R, amb)
+
+## Bribes, scouts and paying off an ambush.
+func road_row(oc: VBoxContainer, R: Array, amb: bool) -> void:
+	var S = G.S
+	var f: Dictionary = R[0]
+	if amb:
+		line(oc)
+		var r := hrow(oc)
+		lbl(r, "Or pay them to let you pass. You skip the fight and get no reward.", "Mute")
+		var pc := G.pcost(f)
+		btn(r, "Pay them off · %s" % G.fmt(pc), func():
+			var m := G.pay_off()
+			if m != "":
+				ui(m), "AltButton", S["gold"] < pc, pc)
+		return
+	lbl(oc, "A bribe to a rival’s attendant weakens him before the duel: he starts with 30% less health.", "Mute")
+	if f["b"]:
+		return
+	line(oc)
+	var r2 := hrow(oc)
+	lbl(r2, "Don’t like these rivals? Scouts will find you three others.", "Mute")
+	var sc := G.scost()
+	btn(r2, "Send scouts · %s" % G.fmt(sc), func():
+		var m := G.scout()
+		if m != "":
+			ui(m), "AltButton", S["gold"] < sc, sc)
+
+## Retainers: hire up to two followers for this run and train them.
+func ret_card() -> void:
+	var S = G.S
+	var c := card()
+	var hh := hrow(c)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(tv)
+	lbl(tv, "Retainers", "H2")
+	var n := G.rt_n()
+	lbl(tv, "Up to %d followers travel with you this run%s. Train them with gold, up to level %d." % [G.RTMAX, (" (%d hired)" % n) if n else "", G.RTLV], "Mute")
+	var kj := lbl(hh, "従", "Kanji")
+	kj.add_theme_font_size_override("font_size", 48)
+	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	kj.modulate.a = 0.85
+	for k in D.RTK:
+		var L := G.rt_l(k)
+		var R: Dictionary = D.RT[k]
+		var r := hrow(c)
+		var used := " · used this run" if (k == "kag" and L > 0 and int(S.get("kgu", 0))) else ""
+		rt(r, "[b]%s %s[/b] · %s%s%s\n%s" % [R["k"], R["n"], R["r"], (" · Lv %d" % L) if L else "", used, mute(G.rt_desc(k, maxi(1, L)))])
+		var bx := VBoxContainer.new()
+		bx.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(bx)
+		if L > 0:
+			if L >= G.RTLV:
+				btn(bx, "Fully trained", func(): pass, "", true)
+			else:
+				var tc := G.rt_train(k)
+				btn(bx, "Train · %s gold" % G.fmt(tc), func():
+					var m := G.train(k)
+					if m != "":
+						ui(m), "", S["gold"] < tc, tc)
+			var db := btn(bx, "Dismiss", func(): pass, "AltButton")
+			db.pressed.connect(func():
+				if db.text == "Dismiss":
+					db.text = "Tap again to dismiss"
+				else:
+					ui(G.dismiss(k)))
+		else:
+			var hc := G.rt_hire()
+			btn(bx, "Hire · %s gold" % G.fmt(hc), func():
+				var m := G.hire(k)
+				if m != "":
+					ui(m), "", S["gold"] < hc or n >= G.RTMAX, hc if n < G.RTMAX else -1)
+
+func temple_card() -> void:
+	var S = G.S
+	var c := card()
+	var hh := hrow(c)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(tv)
+	lbl(tv, "Mountain temple", "H2")
+	lbl(tv, "Make an offering and the monks bank Honor for you at once, so you keep it even if you fall. Each offering this run costs more than the last.", "Mute")
+	var kj := lbl(hh, "寺", "Kanji")
+	kj.add_theme_font_size_override("font_size", 48)
+	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	kj.modulate.a = 0.85
+	var r := hrow(c)
+	var tp := int(S.get("tp", 0))
+	rt(r, "Offering\n" + mute(("Made %d this run · +%d Honor" % [tp, int(S.get("tph", 0))]) if tp else "None made this run"))
+	var tc := G.tcost_t()
+	btn(r, "+%d Honor · %s gold" % [G.t_hon(), G.fmt(tc)], func():
+		var m := G.offer()
+		if m != "":
+			ui(m), "", S["gold"] < tc, tc)
+
+func ev_card() -> void:
+	var S = G.S
+	var E: Dictionary = D.EV[S["ev"]]
+	var c := card()
+	var hh := hrow(c)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(tv)
+	lbl(tv, E["t"], "H2")
+	lbl(tv, E["d"])
+	if S["ev"] == "merchant":
+		item_box(c, G.mi_get(), true)
+	var kj := lbl(hh, E["k"], "Kanji")
+	kj.add_theme_font_size_override("font_size", 48)
+	kj.size_flags_horizontal = Control.SIZE_SHRINK_END
+	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	kj.modulate.a = 0.85
+	var fl := flow(c)
+	for i in E["o"].size():
+		var cost := G.ev_cost(S["ev"], i)
+		var idx: int = i
+		btn(fl, E["o"][i] + ((" · %s gold" % G.fmt(cost)) if cost else ""), func():
+			var m := G.ev_pick(idx)
+			if m != "":
+				ui(m), "" if i == 0 else "AltButton", cost > S["gold"])
+
+func tab_d() -> void:
+	var S = G.S
+	var c := card()
+	var tb := btn(c, "Train · +%s gold" % G.f1(G.tap_gold()), func():
+		S["gold"] += G.tap_gold()
+		upd(), "BigButton")
+	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
+	tb.button_up.connect(func(): tb.scale = Vector2.ONE)
+	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
+	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind doubles its income at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).", "Mute", true)
+	var u := card()
+	lbl(u, "Dojo upgrades", "H2")
+	var r := hrow(u)
+	rt(r, "Sharper Focus %s\n%s" % [mute("lvl %d" % S["tl"]), mute("+0.5 base gold per tap, and tap gold doubles every 5 levels")])
+	btn(r, "%s gold" % G.fmt(G.tcost()), func():
+		if S["gold"] >= G.tcost():
+			S["gold"] -= G.tcost()
+			S["tl"] += 1
+			ui(), "", S["gold"] < G.tcost(), G.tcost())
+	for i in D.DB.size():
+		var b: Array = D.DB[i]
+		var n := int(S["dj"][i])
+		var x := G.dmul(n)
+		var nm = null
+		for m in D.MS:
+			if m > n:
+				nm = m
+				break
+		line(u)
+		var rw := hrow(u)
+		rt(rw, "%s %s\n%s" % [b[0], mute("×%d%s" % [n, (" · ×%d bonus" % x) if x > 1 else ""]), mute("%s gold/s each%s" % [G.f1(b[2] * x), (" · income doubles at %d" % nm) if nm != null else ""])])
+		var idx: int = i
+		btn(rw, "%s gold" % G.fmt(G.dcost(i)), func():
+			if S["gold"] >= G.dcost(idx):
+				S["gold"] -= G.dcost(idx)
+				S["dj"][idx] = int(S["dj"][idx]) + 1
+				ui(), "", S["gold"] < G.dcost(i), G.dcost(i))
+	lbl(u, "Income: %s gold per second." % G.f1(G.gps()), "Mute")
+
+func tip_text(c: Dictionary) -> String:
+	var S = G.S
+	var out := ""
+	for r in 6:
+		var p: int = c["w"][r]
+		if not p:
+			continue
+		var w: float = D.RMU[r] * (4 + 1.8 * S["lvl"])
+		var d: float = D.RMU[r] * (1.5 + 0.8 * S["lvl"])
+		var h: float = D.RMU[r] * (8 + 3.5 * S["lvl"])
+		var kd: float = D.RMU[r] * (1 + 0.5 * S["lvl"])
+		var kh: float = D.RMU[r] * (5 + 2 * S["lvl"])
+		var na := G.ab_n("o", r)
+		out += "[b]%s[/b]\nWeapons: %d–%d attack%s\nArmour: %d–%d defense, %d–%d health\nHelmets: %d–%d defense, %d–%d health\nCharms: %d %s\n" % [G.col("%s · %d%%" % [D.RN[r], p], D.RC[r]), roundi(w * 0.8), roundi(w * 1.25), (", %d ability" % (2 if r >= 4 else 1)) if r >= 2 else "", roundi(d * 0.8), roundi(d * 1.25), roundi(h * 0.8), roundi(h * 1.25), roundi(kd * 0.8), roundi(kd * 1.25), roundi(kh * 0.8), roundi(kh * 1.25), na, "abilities" if na > 1 else "ability"]
+	return out + mute("Each rarity has 5 designs of every kind of gear. Every item rolls its own stats.")
+
+func tab_s() -> void:
+	var S = G.S
+	var st := G.stats()
+	var hc := G.hcost()
+	var c := card()
+	lbl(c, "Healer", "H2")
+	var r := hrow(c)
+	rt(r, "Full heal\n" + mute("Restores all your health."))
+	btn(r, "Heal · %s gold" % G.fmt(hc), func():
+		S["gold"] -= hc
+		S["hp"] = st["hp"]
+		ui("You are fully healed."), "", S["gold"] < hc or S["hp"] >= st["hp"])
+	ret_card()
+	temple_card()
+	var cc := card()
+	lbl(cc, "Treasure chests", "H2")
+	lbl(cc, "Each chest holds 4 randomly rolled items: a weapon or armour, a helmet or charm, and two of any kind. Tap Odds to see what a chest can hold. Prices rise as you progress.", "Mute")
+	for i in D.CH.size():
+		line(cc)
+		var rw := hrow(cc)
+		lbl(rw, D.CH[i]["n"])
+		var tip := rt(cc, tip_text(D.CH[i]), 16)
+		tip.visible = false
+		btn(rw, "Odds", func(): tip.visible = not tip.visible, "AltButton")
+		var idx: int = i
+		var lk := G.lockd(i)
+		btn(rw, ("Unlocks at stage %d" % D.CH[i]["u"]) if lk else ("%s gold" % G.fmt(G.cprice(i))), func(): buy(idx), "", S["gold"] < G.cprice(i) or lk, 1 << 60 if lk else G.cprice(i))
+
+func item_box(parent: Control, it: Dictionary, cmp := false, empty := "") -> HBoxContainer:
+	var s := StyleBoxFlat.new()
+	s.bg_color = UITheme.BG
+	s.border_color = hex(D.RC[it["r"]])
+	s.border_width_left = 4
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", s)
+	parent.add_child(p)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
+	if empty != "":
+		s.border_color = UITheme.LINE
+		rt(h, mute(empty))
+	else:
+		rt(h, G.it_text(it, cmp))
+	return h
+
+var gf := "all"
+func tab_g() -> void:
+	var S = G.S
+	var c := card()
+	lbl(c, "Equipped", "H2")
+	lbl(c, "Forging adds 10% to an item for good. Reforging rerolls its stats and abilities, and you choose which version to keep.", "Mute")
+	for s in D.SLOTS:
+		lbl(c, D.SN[s], "Mute")
+		var it = S.get(s)
+		if not (it is Dictionary):
+			item_box(c, {"r": 0, "n": "", "s": s, "q": 0, "l": 0, "ab": []}, false, "Empty. %s come from chests." % ("Helmets" if s == "k" else "Charms"))
+			continue
+		var h := item_box(c, it)
+		var bv := VBoxContainer.new()
+		h.add_child(bv)
+		var slot: String = s
+		var mx: bool = int(it.get("f", 0)) >= G.fmax(it)
+		var fc := G.fcost(it)
+		var rc := G.rcost(it)
+		if mx:
+			btn(bv, "Fully forged", func(): pass, "AltButton", true)
+		else:
+			btn(bv, "Forge +%d · %s" % [int(it.get("f", 0)) + 1, G.fmt(fc)], func():
+				var m := G.forge(slot)
+				if m != "":
+					ui(m), "AltButton", S["gold"] < fc, fc)
+		btn(bv, "Reforge · %s" % G.fmt(rc), func(): reforge_screen(slot), "AltButton", S["gold"] < rc, rc)
+	var inv: Array = S["inv"].filter(func(i): return gf == "all" or i["s"] == gf)
+	inv.sort_custom(func(x, y):
+		if x["r"] != y["r"]:
+			return x["r"] > y["r"]
+		return G.ipw(x) > G.ipw(y))
+	var ic := card()
+	var hr := hrow(ic)
+	lbl(hr, "Inventory (%d)" % S["inv"].size(), "H2")
+	btn(hr, "Sell Common & Uncommon", func():
+		var lo: Array = S["inv"].filter(func(i): return i["r"] <= 1)
+		for it in lo:
+			S["gold"] += G.sell_v(it)
+		S["inv"] = S["inv"].filter(func(i): return i["r"] > 1)
+		ui(("Sold %d items." % lo.size()) if lo.size() else ""), "AltButton")
+	var fl := flow(ic)
+	for pr in [["all", "All"], ["w", "Weapons"], ["a", "Armour"], ["k", "Helmets"], ["o", "Charms"]]:
+		var k: String = pr[0]
+		var n: int = S["inv"].filter(func(i): return k == "all" or i["s"] == k).size()
+		btn(fl, "%s %d" % [pr[1], n], func():
+			gf = k
+			ui(), "" if gf == k else "AltButton")
+	lbl(ic, "Numbers in brackets compare with what you are wearing.", "Mute")
+	if inv.is_empty():
+		lbl(ic, "Nothing here yet. Open chests in the Shop.", "Mute")
+	for it in inv:
+		var h := item_box(ic, it, true)
+		var bv := VBoxContainer.new()
+		h.add_child(bv)
+		var item: Dictionary = it
+		btn(bv, "Equip", func():
+			var cur = S.get(item["s"])
+			G.keep_hp(func():
+				S["inv"] = S["inv"].filter(func(i): return i["id"] != item["id"])
+				if cur is Dictionary:
+					S["inv"].append(cur)
+				S[item["s"]] = item)
+			ui())
+		btn(bv, "Sell %d" % G.sell_v(it), func():
+			S["gold"] += G.sell_v(item)
+			S["inv"] = S["inv"].filter(func(i): return i["id"] != item["id"])
+			ui(), "AltButton")
+
+func reforge_screen(slot: String) -> void:
+	var S = G.S
+	var old: Dictionary = S[slot]
+	var nw := G.reforge(slot)
+	if nw.is_empty():
+		return
+	clear(true)
+	hero_title(app, "鍛", "Reforged")
+	lbl(app, "The smith hands you both versions. Keep one; the other goes back into the fire.", "Mute", true)
+	var c := card()
+	lbl(c, "Before", "Mute")
+	item_box(c, old)
+	lbl(c, "After", "Mute")
+	item_box(c, nw, true)
+	var r := hrow(app)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn(r, "Keep the new one", func():
+		G.keep_hp(func(): S[slot] = nw)
+		G.save()
+		ui("You keep the reforged %s." % nw["n"]))
+	btn(r, "Keep the old one", func():
+		G.save()
+		ui("You keep your old %s." % old["n"]), "AltButton")
+
+func tab_h() -> void:
+	var S = G.S
+	var st := G.stats()
+	var c: Dictionary = D.CL[S["cls"]]
+	var hc := card()
+	centered(hc, SamuraiView.make(S["lk"], S["cls"], 120, false))
+	lbl(hc, S["name"], "H2", true)
+	lbl(hc, "%s %s · %s · Level %d" % [S["g"], c["n"], G.rk(), S["lvl"]], "Mute", true)
+	lbl(hc, c["d"], "Mute", true)
+	var cz := Button.new()
+	cz.text = "Customize"
+	cz.theme_type_variation = "AltButton"
+	cz.pressed.connect(customize_screen)
+	centered(hc, cz)
+	var ac := card()
+	lbl(ac, "Attributes", "H2")
+	var gr := GridContainer.new()
+	gr.columns = 2
+	gr.add_theme_constant_override("h_separation", 16)
+	ac.add_child(gr)
+	for pr in [["Health", "%d / %d" % [S["hp"], st["hp"]]], ["Attack", str(st["atk"])], ["Defense", str(st["def"])], ["Critical chance", "%d%%" % roundi(st["crit"] * 100)],
+			["Lifesteal", "%d%%" % roundi(st["leech"] * 100)], ["Armour piercing", "%d%%" % roundi(st["pierce"] * 100)], ["Evasion", "%d%%" % roundi((st["dodge"] + 0.07 * G.pk("wind")) * 100)],
+			["Healing after a win", "%d%%" % roundi(G.ab_s("mend") * 100)], ["XP bonus", "+%d%%" % roundi(((1 + 0.2 * G.pk("scholar")) * (1 + G.ab_s("wis")) - 1) * 100)], ["Gold bonus", "+%d%%" % roundi((G.gold_mult() - 1) * 100)],
+			["Power rating", str(G.pw(st["hp"], st["atk"], st["def"]))], ["Experience", "%d / %d" % [S["xp"], G.need()]]]:
+		lbl(gr, pr[0])
+		var v := Label.new()
+		v.text = pr[1]
+		v.add_theme_font_override("font", UITheme.bold)
+		gr.add_child(v)
+	perk_cards()
+	var rc := card()
+	lbl(rc, "This run", "H2")
+	lbl(rc, "Wins %d · Defeats %d · Ascension %d · Honor banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()], "Mute")
+	var rtb := Button.new()
+	rtb.text = "Retire this run"
+	rtb.theme_type_variation = "AltButton"
+	rtb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rtb.pressed.connect(func():
+		if rtb.has_meta("c"):
+			end_run(false, "You retired from the path.")
+		else:
+			rtb.set_meta("c", 1)
+			rtb.text = "Tap again to end this run")
+	rc.add_child(rtb)
+
+func perk_cards() -> void:
+	var own := false
+	for k in D.PK:
+		if G.pk(k):
+			own = true
+	var c := card()
+	lbl(c, "Boons", "H2")
+	if not own:
+		lbl(c, "Level up to receive boons from the gods.", "Mute")
+	else:
+		for g in D.GOD:
+			var ks := D.PK.keys().filter(func(k): return D.PK[k]["g"] == g)
+			if not ks.any(func(k): return G.pk(k) > 0):
+				continue
+			var t := "[b]%s[/b] %s" % [G.col(D.GOD[g]["n"], D.GOD[g]["c"]), mute(D.GOD[g]["t"])]
+			for k in ks:
+				var r := G.pk(k)
+				t += "\n" + mute("%s%s%s — %s" % ["● " if r else "○ ", D.PK[k]["n"], (" " + D.RO[r] + ((" / " + D.RO[D.PK[k]["m"]]) if D.PK[k]["m"] > 1 else "")) if r else "", D.PK[k]["d"]])
+			rt(c, t)
+	var lc := card()
+	lbl(lc, "Legendary boons", "H2")
+	lbl(lc, "Take both boons a legendary needs and it can appear in your boon choices.", "Mute")
+	for k in D.LEGD:
+		var L: Dictionary = D.LEGD[k]
+		var st := "Owned" if G.pk(k) else ("Ready: can appear in your next boon choice" if L["req"].all(func(r): return G.pk(r) > 0) else "Locked")
+		var needs := []
+		for r in L["req"]:
+			needs.append(("✓ " if G.pk(r) else "✗ ") + D.PK[r]["n"])
+		rt(lc, "[b]%s[/b] %s\n%s\n%s" % [L["n"], mute(D.GOD[L["g"][0]]["n"] + " + " + D.GOD[L["g"][1]]["n"]), mute(L["d"]), mute("Needs " + " and ".join(needs) + " · [b]" + st + "[/b]")])
+
+func perk_pick(msg: String) -> void:
+	var S = G.S
+	var av = S.get("off")
+	var ok: bool = av is Array and av.size() > 0 and av.all(func(k): return D.PK.has(k) or D.LEGD.has(k))
+	if not ok:
+		S["off"] = G.offers()
+		G.save()
+		av = S["off"]
+	if av.is_empty():
+		S["pend"] = 0
+		ui(msg)
+		return
+	clear(true)
+	lbl(app, "Choose a boon", "H1")
+	lbl(app, "Level %d reward · %d pick%s left. Boons last for this run. Gods you already follow offer boons more often, and the right pairs unlock legendary boons." % [S["lvl"], S["pend"], "s" if S["pend"] > 1 else ""], "Mute")
+	for k in av:
+		var is_l: bool = D.LEGD.has(k)
+		var Pd: Dictionary = D.LEGD[k] if is_l else D.PK[k]
+		var gs: Array = Pd["g"] if is_l else [Pd["g"]]
+		var r := G.pk(k)
+		var c := card(null, UITheme.card_style(UITheme.CARD, UITheme.GOLD) if is_l else null)
+		var h := hrow(c)
+		var gods := []
+		for g in gs:
+			gods.append(G.col(D.GOD[g]["n"], D.GOD[g]["c"]))
+		var extra := ""
+		if not is_l and Pd["m"] > 1:
+			extra = " · " + ((D.RAR[r - 1] + " → " + D.RAR[mini(r, 4)]) if r else "New")
+		rt(h, "%s[b]%s[/b] %s\n%s" % ["[color=#9a7510][b]LEGENDARY[/b][/color]\n" if is_l else "", Pd["n"], mute(" + ".join(gods) + extra), Pd["d"]])
+		var key: String = k
+		btn(h, "Take", func():
+			var pc: float = float(S["hp"]) / G.stats()["hp"]
+			S["off"] = null
+			S["pk"][key] = G.pk(key) + 1
+			S["hp"] = maxi(1, roundi(pc * G.stats()["hp"]))
+			S["pend"] -= 1
+			G.save()
+			ui(msg))
+
+# ---------------- customising ----------------
+func customize_screen() -> void:
+	clear(true)
+	lbl(app, "Customize", "H1")
+	var c := card()
+	cust_ui(c, G.S["lk"], func(): G.save(), G.S["cls"])
+	var b := btn(app, "Done", func(): ui())
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String) -> void:
+	for ch in el.get_children():
+		el.remove_child(ch)
+		ch.queue_free()
+	var redo := func(): cust_ui(el, l, cb, cls); if cb.is_valid(): cb.call()
+	centered(el, SamuraiView.make(l, cls if cls != "" else "ronin", 110, false))
+	lbl(el, "Quick looks", "Mute")
+	var pf := flow(el)
+	for p in D.PRE:
+		var pre: Dictionary = p
+		btn(pf, p["n"], func():
+			for k in pre:
+				if k != "n":
+					l[k] = pre[k]
+			redo.call(), "AltButton")
+	var toggles := func(title: String, k: String, names: Array, lux := false):
+		lbl(el, title, "Mute")
+		var f := flow(el)
+		for i in names.size():
+			var u = null
+			if lux and i > 0:
+				for x in D.UL:
+					if x["k"] == k and x["v"] == i:
+						u = x
+			var locked := not G.ulk(u)
+			var t: String = names[i]
+			if locked:
+				t += " (" + (("Lv %d" % u["lv"]) if u.has("lv") else ("Ascension %d" % u["asc"])) + ")"
+			var v := i
+			btn(f, t, func(): l[k] = v; redo.call(), "AltOn" if int(l.get(k, 0)) == i else "AltButton", locked)
+	var swatches := func(title: String, k: String, arr: Array):
+		lbl(el, title, "Mute")
+		var f := flow(el)
+		for cv in arr:
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(32, 32)
+			b.tooltip_text = cv
+			var s := StyleBoxFlat.new()
+			s.bg_color = hex(cv)
+			s.set_corner_radius_all(16)
+			var on: bool = str(l.get(k, "")) == cv
+			s.border_color = UITheme.GOLD if on else UITheme.LINE
+			s.set_border_width_all(3 if on else 2)
+			for st in ["normal", "hover", "pressed", "focus"]:
+				b.add_theme_stylebox_override(st, s)
+			var val: String = cv
+			b.pressed.connect(func(): l[k] = val; redo.call())
+			f.add_child(b)
+	toggles.call("Outfit", "o", ["Class default", "Ronin cloak", "Bushi plate", "Merchant robe"])
+	swatches.call("Armour colour", "a", D.ARM)
+	swatches.call("Trim colour", "c", D.ACC)
+	swatches.call("Skin", "s", D.SKIN)
+	toggles.call("Headgear", "h", ["Lacquered hat", "Iron war hat", "Horned war hat", "Straw hat"])
+	toggles.call("Hair", "x", ["Short", "Long"])
+	toggles.call("Face mask", "m", ["Off", "On"])
+	rt(el, "[b]Earned luxuries[/b] " + mute("(unlocked by levels and ascensions)"))
+	toggles.call("Mantle", "mt", ["Off", "On"], true)
+	toggles.call("Helmet crest", "cr", ["None", "Gold crescent", "Dragon crest"], true)
+	toggles.call("Back swords", "bs", ["Off", "Twin swords"], true)
+	toggles.call("Armour finish", "fn", ["Standard", "Gilded", "Obsidian"], true)
+	toggles.call("Red sun halo", "sun", ["Off", "On"], true)
+	toggles.call("Spirit aura", "au", ["Off", "On"], true)
+
+# ---------------- hall, new run ----------------
+func hero_title(parent: Control, kanji: String, title: String) -> void:
+	lbl(parent, kanji, "Kanji", true)
+	lbl(parent, title, "H1", true)
+
+func hall(msg := "") -> void:
+	var M := G.M
+	var a := int(M["asc"])
+	clear(true)
+	hero_title(app, "侍", "Samurai Rank")
+	lbl(app, "Climb %d stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts." % D.NS, "Mute", true)
+	if msg != "":
+		rt(card(), msg)
+	var c := card()
+	var h := hrow(c)
+	lbl(h, "Hall of Legacy", "H2")
+	var hl := rt(h, "[right]Honor [b]%d[/b][/right]" % M["honor"])
+	hl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lbl(c, "Best stage: %d. Honor permanently strengthens every future run." % M["best"], "Mute")
+	for g in D.LG:
+		var r := G.lg(g["k"])
+		var cost := 5 * (r + 1)
+		line(c)
+		var rw := hrow(c)
+		rt(rw, "%s %s\n%s" % [g["n"], mute("%d/%d" % [r, g["m"]]), mute(g["d"])])
+		var key: String = g["k"]
+		var mx: int = g["m"]
+		btn(rw, "Max" if r >= mx else "%d Honor" % cost, func():
+			if M["honor"] >= cost and G.lg(key) < mx:
+				M["honor"] -= cost
+				M["leg"][key] = G.lg(key) + 1
+				G.save()
+				hall(), "", r >= mx or M["honor"] < cost)
+	var ac := card()
+	lbl(ac, "Ascension", "H2")
+	lbl(ac, "Beat the final boss to unlock a harder ascension. Higher ascensions earn more Honor.", "Mute")
+	var f := flow(ac)
+	for i in int(M["ascMax"]) + 1:
+		var v := i
+		btn(f, str(i), func(): M["asc"] = v; G.save(); hall(), "AltOn" if i == a else "AltButton")
+	var mods := []
+	for i in a:
+		mods.append("• A%d: %s" % [i + 1, D.ASC[i]])
+	lbl(ac, "\n".join(mods) if mods.size() else "• No modifiers", "Mute")
+	var go := btn(app, "Begin a new run", create_screen)
+	go.name = "go"
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+func create_screen() -> void:
+	clear(true)
+	var g := ["Woman"]
+	var cls := ["ronin"]
+	var lk: Dictionary = {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}
+	if G.M.get("lk") is Dictionary:
+		for k in G.M["lk"]:
+			lk[k] = G.M["lk"][k]
+	lk["h"] = 0
+	lbl(app, "Create your samurai", "H1", true)
+	var nc := card()
+	lbl(nc, "Name", "H2")
+	var nm := LineEdit.new()
+	nm.max_length = 14
+	nm.placeholder_text = "Your name"
+	nc.add_child(nm)
+	var gc := card()
+	lbl(gc, "Gender", "H2")
+	var gr := hrow(gc)
+	var cc := card()
+	lbl(cc, "Samurai type", "H2")
+	var cr := VBoxContainer.new()
+	cc.add_child(cr)
+	var ap := card()
+	lbl(ap, "Appearance", "H2")
+	var cu := VBoxContainer.new()
+	cu.add_theme_constant_override("separation", 6)
+	ap.add_child(cu)
+	var refresh_cu := func(): cust_ui(cu, lk, Callable(), cls[0])
+	var gbtns := []
+	for v in ["Woman", "Man"]:
+		var val: String = v
+		var b := btn(gr, v, func():
+			g[0] = val
+			lk["x"] = 1 if val == "Woman" else 0
+			for x in gbtns:
+				x.theme_type_variation = "AltOn" if x.text == val else "AltButton"
+			refresh_cu.call(), "AltOn" if v == "Woman" else "AltButton")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gbtns.append(b)
+	var cbtns := []
+	for k in D.CL:
+		var key: String = k
+		var b := btn(cr, "%s\n%s" % [D.CL[k]["n"], D.CL[k]["d"]], func():
+			cls[0] = key
+			lk["h"] = {"ronin": 0, "bushi": 1, "merchant": 3}[key]
+			for x in cbtns:
+				x.theme_type_variation = "AltOn" if x.get_meta("k") == key else "AltButton"
+			refresh_cu.call(), "AltOn" if k == "ronin" else "AltButton")
+		b.set_meta("k", key)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cbtns.append(b)
+	refresh_cu.call()
+	var go := btn(app, "Begin the climb", func():
+		var n := nm.text.strip_edges()
+		legend_screen(n if n != "" else "Nameless", g[0], cls[0], lk))
+	go.name = "go"
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = []) -> void:
+	clear(true)
+	var n := sel.size()
+	hero_title(app, "伝説", "Choose your legend")
+	lbl(app, "Start this run with up to %d legendary boons, plus the two boons each one is built on. Every legendary you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
+	var sc := card()
+	rt(sc, "[b]%s[/b]" % (("%d legendary boon%s · foes +%d%% health and attack" % [n, "s" if n > 1 else "", roundi(G.LPS * n * 100)]) if n else "No legendary boons · foes at normal strength"), 0, true)
+	for k in D.LEGD:
+		var L: Dictionary = D.LEGD[k]
+		var on: bool = sel.has(k)
+		var c := card(null, UITheme.card_style(UITheme.CARD, UITheme.GOLD) if on else null)
+		var h := hrow(c)
+		var gods := []
+		for gg in L["g"]:
+			gods.append(G.col(D.GOD[gg]["n"], D.GOD[gg]["c"]))
+		var reqs := []
+		for r in L["req"]:
+			reqs.append(D.PK[r]["n"])
+		rt(h, "[b]%s[/b] %s\n%s\n%s" % [L["n"], mute(" + ".join(gods)), L["d"], mute("Also starts you with %s." % " and ".join(reqs))])
+		var key: String = k
+		btn(h, "Taken" if on else "Take", func():
+			var s2 := sel.duplicate()
+			if s2.has(key):
+				s2.erase(key)
+			elif s2.size() < G.LPMAX:
+				s2.append(key)
+			legend_screen(nm, g, cls, lk, s2), "" if on else "AltButton", not on and n >= G.LPMAX)
+	var go := btn(app, "Begin the climb" if n else "Begin without a legend", func():
+		G.new_run(nm, g, cls, lk, sel)
+		tab = "q"
+		ui())
+	go.name = "go"
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+# ---------------- chests ----------------
+func buy(ci: int) -> void:
+	var S = G.S
+	var p := G.cprice(ci)
+	if S["gold"] < p or G.lockd(ci):
+		return
+	S["gold"] -= p
+	var got := G.roll_chest(ci)
+	G.save()
+	open_chest(ci, got, func(): ui())
+
+var chest_tapped := false
+var _qk := 1.0
+
+func _sl(ms: float) -> void:
+	var t := 0.0
+	while _qk > 0 and t < ms * _qk:
+		await get_tree().create_timer(0.04).timeout
+		t += 40.0
+
+func open_chest(ci: int, got: Array, done: Callable) -> void:
+	var c: Dictionary = D.CH[ci]
+	var best := 0
+	for g in got:
+		best = maxi(best, g["r"])
+	var colr := hex(D.RC[best])
+	_qk = 1.0
+	chest_tapped = false
+	clear(true)
+	lbl(app, c["n"], "H1")
+	var box_style := UITheme.card_style(Color("#2a0f0c"), UITheme.RIM)
+	var v := card(null, box_style)
+	var stg := Control.new()
+	stg.custom_minimum_size = Vector2(0, 240)
+	stg.clip_contents = true
+	v.add_child(stg)
+	var aura := TextureRect.new()
+	aura.texture = FX.glow_texture(colr)
+	aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	aura.size = Vector2(260, 260)
+	aura.modulate.a = 0.0
+	aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stg.add_child(aura)
+	var rays := TextureRect.new()
+	rays.texture = load("res://art/rays.png")
+	rays.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rays.size = Vector2(440, 440)
+	rays.pivot_offset = Vector2(220, 220)
+	rays.modulate = Color(colr, 0.0)
+	rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stg.add_child(rays)
+	var ch := FX.Chest.new()
+	ch.a = hex(D.CC[ci])
+	ch.d = hex(D.CD[ci])
+	ch.size = Vector2(150, 125)
+	ch.pivot_offset = Vector2(75, 70)
+	ch.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	stg.add_child(ch)
+	var place := func():
+		var cx := stg.size.x / 2
+		ch.position = Vector2(cx - 75, 40)
+		aura.position = Vector2(cx - 130, 110 - 130)
+		rays.position = Vector2(cx - 220, 110 - 220)
+	stg.resized.connect(place)
+	place.call()
+	var stl := lbl(v, "Tap the chest to open it", "Mute", true)
+	stl.add_theme_color_override("font_color", Color("#e8d6b0"))
+	var reels := GridContainer.new()
+	reels.columns = 2
+	reels.add_theme_constant_override("h_separation", 8)
+	reels.add_theme_constant_override("v_separation", 8)
+	v.add_child(reels)
+	var rl := []
+	for i in got.size():
+		var s := StyleBoxFlat.new()
+		s.bg_color = UITheme.BG
+		s.border_color = UITheme.LINE
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(8)
+		s.set_content_margin_all(4)
+		var pnl := PanelContainer.new()
+		pnl.add_theme_stylebox_override("panel", s)
+		pnl.custom_minimum_size = Vector2(0, 86)
+		pnl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var t := Label.new()
+		t.text = "?"
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.add_theme_font_size_override("font_size", 14)
+		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pnl.add_child(t)
+		reels.add_child(pnl)
+		rl.append({"p": pnl, "l": t, "s": s, "spin": true})
+	var res := HBoxContainer.new()
+	res.alignment = BoxContainer.ALIGNMENT_CENTER
+	res.add_theme_constant_override("separation", 8)
+	v.add_child(res)
+	var sk := btn(res, "Skip", func(): _qk = 0.0, "AltButton")
+	sk.visible = false
+	sk.add_theme_color_override("font_color", Color("#f3e6c8"))
+	# waiting for the one tap
+	var pulse := ch.create_tween().set_loops()
+	pulse.tween_property(ch, "scale", Vector2(1.07, 1.07), 0.55).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(ch, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE)
+	ch.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			chest_tapped = true)
+	while not chest_tapped:
+		await get_tree().process_frame
+		if not is_instance_valid(ch):
+			return
+	pulse.kill()
+	ch.scale = Vector2(1.06, 1.06)
+	var aw := aura.create_tween()
+	aw.tween_property(aura, "modulate:a", 0.55, 0.8)
+	FX.burst(stg, colr, 7)
+	stl.text = "It bursts open!"
+	sk.visible = true
+	# shake, then open
+	var sh := ch.create_tween().set_loops()
+	sh.tween_property(ch, "rotation", deg_to_rad(-3), 0.06)
+	sh.tween_property(ch, "rotation", deg_to_rad(3), 0.06)
+	await _sl(500)
+	sh.kill()
+	ch.rotation = 0
+	ch.scale = Vector2.ONE
+	var lt := ch.create_tween()
+	lt.tween_method(ch.set_lid, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var rt2 := rays.create_tween()
+	rt2.tween_property(rays, "modulate:a", 0.8, 0.6)
+	var spin := rays.create_tween().set_loops()
+	spin.tween_property(rays, "rotation", TAU, 7.0).from(0.0)
+	FX.flash(v.get_parent(), Color(1, 1, 1, 0.95), 0.6)
+	FX.burst(stg, colr, 28)
+	if best >= 4:
+		FX.burst(stg, Color("#ffd166"), 24)
+	stl.text = "Spinning…"
+	var spinner := Timer.new()
+	spinner.wait_time = 0.07
+	spinner.autostart = true
+	v.add_child(spinner)
+	spinner.timeout.connect(func():
+		for r in rl:
+			if r["spin"]:
+				var x = G.pick(D.POOL)
+				r["l"].text = x["n"]
+				r["l"].add_theme_color_override("font_color", hex(D.RC[x["r"]])))
+	for i in rl.size():
+		await _sl(600 + i * 600)
+		if not is_instance_valid(v):
+			return
+		var g: Dictionary = got[i]
+		var r: Dictionary = rl[i]
+		var it: Dictionary = g["it"]
+		var k := hex(D.RC[g["r"]])
+		r["spin"] = false
+		r["s"].border_color = k
+		r["s"].shadow_color = Color(k, 0.6)
+		r["s"].shadow_size = 9
+		r["l"].add_theme_color_override("font_color", k)
+		r["l"].text = "%s\n%s\n%s" % [it["n"], D.RN[g["r"]], G.reel_txt(it)]
+		var pn: Control = r["p"]
+		pn.pivot_offset = pn.size / 2
+		pn.scale = Vector2(0.8, 0.8)
+		var pt := pn.create_tween()
+		pt.tween_property(pn, "scale", Vector2(1.12, 1.12), 0.27)
+		pt.tween_property(pn, "scale", Vector2.ONE, 0.18)
+		FX.burst(pn, k, 10 + g["r"] * 5)
+		if g["r"] >= 4:
+			FX.flash(v.get_parent(), Color(1, 1, 1, 0.9), 0.6)
+	spinner.stop()
+	stl.text = "Legendary pull!" if best >= 4 else ("Rare find!" if best >= 2 else "Chest opened.")
+	sk.queue_free()
+	var cl := btn(res, "Collect", done)
+	cl.name = "collect"
+	var S = G.S
+	if S["gold"] >= G.cprice(ci) and not G.lockd(ci):
+		var ag := btn(res, "Open another · %s gold" % G.fmt(G.cprice(ci)), func(): buy(ci), "AltButton")
+		ag.add_theme_color_override("font_color", Color("#f3e6c8"))
+
+# ---------------- fights ----------------
+class StageBox extends Control:
+	var bg: TextureRect
+	var fm: Control
+	var ff: Control
+	var figm: Control
+	var figf: Control
+	var vm: SamuraiView
+	var vf: SamuraiView
+	var base := {}
+	func _init() -> void:
+		clip_contents = true
+		bg = TextureRect.new()
+		bg.texture = load("res://art/battle.jpg")
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg)
+		fm = Control.new()
+		ff = Control.new()
+		figm = Control.new()
+		figf = Control.new()
+		fm.add_child(figm)
+		ff.add_child(figf)
+		add_child(fm)
+		add_child(ff)
+		for c in [fm, ff, figm, figf]:
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(_lay)
+	func setup(me_look, me_cls, foe_look, foe_cls, boss: bool) -> void:
+		vm = SamuraiView.make(me_look, me_cls, 100, false, "", false, true)
+		vf = SamuraiView.make(foe_look, foe_cls, 100, false, "boss" if boss else "foe", true, true)
+		figm.add_child(vm)
+		figf.add_child(vf)
+	func _lay() -> void:
+		custom_minimum_size.y = size.x * 11.0 / 16.0
+		bg.size = size
+		var ax := size.x * 0.03
+		var aw := size.x * 0.94
+		var ay := size.y * 0.08
+		var ah := size.y * 0.88
+		var cw := aw / 2.0
+		for i in 2:
+			var f: Control = [fm, ff][i]
+			var fig: Control = [figm, figf][i]
+			var v: SamuraiView = [vm, vf][i]
+			f.position = Vector2(ax + cw * i, ay)
+			f.size = Vector2(cw, ah)
+			base[f] = f.position
+			var w := cw * 0.64
+			var h := w * 1.57
+			fig.size = Vector2(w, h)
+			fig.position = Vector2((cw - w) / 2.0, ah - h)
+			fig.pivot_offset = Vector2(w * 0.5, h * 0.95)
+			base[fig] = fig.position
+			if v:
+				v.custom_minimum_size = Vector2(w, h)
+				v.size = Vector2(w, h)
+				v.position = Vector2.ZERO
+
+func nap(ms: float) -> void:
+	await get_tree().create_timer(ms / 1000.0 / spd).timeout
+
+var fight_log: Label
+var fight_stage: StageBox
+
+func fight(i: int) -> void:
+	if busy:
+		return
+	var S = G.S
+	var f: Dictionary = S["riv"][i].duplicate(true)
+	f["used"] = 0
+	S["inf"] = f["n"]
+	G.save()
+	busy = true
+	spd = int(G.M.get("spd", 1))
+	var st := G.stats()
+	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0}
+	var fo := {"hp": f["hp"], "max": f["hp"]}
+	var tm: float = (1 - 0.04 * G.pk("scales")) * (0.88 if G.pk("orochi") else 1.0)
+	var turn := [0]
+	clear(true)
+	var top := hrow(card())
+	lbl(top, "Stage %d%s" % [S["st"], " · Boss" if f["b"] else (" · Ambush" if f.get("amb", 0) else "")], "H2")
+	var sp := btn(top, "Speed ×%d" % spd, func(): pass, "AltButton")
+	sp.pressed.connect(func():
+		spd = 1 if spd >= 3 else spd + 1
+		G.M["spd"] = spd
+		G.save()
+		sp.text = "Speed ×%d" % spd)
+	var sframe := PanelContainer.new()
+	var sfs := StyleBoxFlat.new()
+	sfs.bg_color = Color("#3a0d0a")
+	sfs.border_color = UITheme.RIM
+	sfs.set_border_width_all(3)
+	sfs.set_corner_radius_all(8)
+	sfs.shadow_color = Color(0, 0, 0, 0.35)
+	sfs.shadow_size = 6
+	sframe.add_theme_stylebox_override("panel", sfs)
+	app.add_child(sframe)
+	var stage := StageBox.new()
+	stage.setup(S["lk"], S["cls"], f["lk"], f["cls"], f["b"])
+	sframe.add_child(stage)
+	fight_stage = stage
+	var ic := card()
+	var ar := hrow(ic, 12)
+	var cm := VBoxContainer.new()
+	var cf := VBoxContainer.new()
+	for x in [cm, cf]:
+		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ar.add_child(x)
+	rt(cm, "[b]%s[/b]" % G.esc(S["name"]))
+	var hm := lbl(cm, "%d / %d" % [me["hp"], me["max"]], "Mute")
+	var bm := FX.Bar.new(float(me["hp"]) / me["max"], UITheme.HP)
+	cm.add_child(bm)
+	rt(cf, "[b]%s[/b]" % f["n"])
+	var hf := lbl(cf, "%d / %d" % [fo["hp"], fo["max"]], "Mute")
+	var bf := FX.Bar.new(1.0, UITheme.FOE)
+	cf.add_child(bf)
+	var lg := lbl(ic, (("Ambush! Your shinobi saw it coming." if G.rt_l("shi") > 0 else "Ambush! %s strikes first." % f["n"])) if f.get("amb", 0) else "Steel is drawn.", "Mute")
+	lg.custom_minimum_size.y = 48
+	fight_log = lg
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var note := func(t: String): lg.text = t
+	var bars := func():
+		bm.set_value(float(me["hp"]) / me["max"])
+		bf.set_value(float(fo["hp"]) / fo["max"])
+		hm.text = "%d / %d" % [me["hp"], me["max"]]
+		hf.text = "%d / %d" % [fo["hp"], fo["max"]]
+	if G.rt_l("yar") > 0:
+		await nap(350)
+		var j := maxi(1, roundi(st["atk"] * G.rt_v("yar") * (2 if f["b"] else 1)))
+		if f["b"]:
+			j = mini(j, ceili(fo["max"] * 0.3))
+		fo["hp"] = maxi(0, fo["hp"] - j)
+		FX.num(stage.ff, "−" + str(j), Color.WHITE)
+		_shake_fighter(stage.ff)
+		bars.call()
+		note.call("Your spearman opens with a thrust for %d." % j)
+		await nap(450)
+	var guard := 0
+	while me["hp"] > 0 and fo["hp"] > 0 and guard < 300:
+		guard += 1
+		await _hit((turn[0] + (1 if f.get("amb", 0) and G.rt_l("shi") == 0 else 0)) % 2 == 0, f, st, me, fo, tm, turn, note, bars)
+		turn[0] += 1
+	await nap(300)
+	if me["hp"] > 0:
+		_down(stage.ff, stage.figf, 1)
+		FX.slash(stage.ff, Color.WHITE, -28, true)
+		_hop(stage.figm)
+		FX.burst(stage.fm, Color("#ffd166"), 20)
+	else:
+		_down(stage.fm, stage.figm, -1)
+		FX.flash(stage, Color(0.47, 0, 0, 0.5))
+	await get_tree().create_timer(1.2).timeout
+	busy = false
+	end_fight(me["hp"] > 0, me, f, st)
+
+func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictionary, tm: float, turn: Array, note: Callable, bars: Callable) -> void:
+	var stage := fight_stage
+	var att: Control = stage.fm if is_me else stage.ff
+	var el: Control = stage.ff if is_me else stage.fm
+	var tgt: Dictionary = fo if is_me else me
+	var d := 0
+	var crit := false
+	var tag := ""
+	var pk := func(k): return G.pk(k)
+	if is_me:
+		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - f["def"] * (1 - minf(0.8, st["pierce"])) * 0.5))
+		if randf() < st["crit"]:
+			d = roundi(d * 1.8)
+			crit = true
+		if pk.call("draw") and turn[0] == 0:
+			d *= 3 if pk.call("thunderdraw") else 2
+			if pk.call("thunderdraw") and not crit:
+				d = roundi(d * 1.8)
+				crit = true
+		if pk.call("radiance") and me["hp"] > me["max"] * 0.7:
+			d = roundi(d * 1.15)
+		if me["rage"] and pk.call("rage"):
+			d = roundi(d * (1 + 0.25 * pk.call("rage")))
+			me["rage"] = 0
+			tag += " Thunder Drum!"
+		if pk.call("thun") and randf() < 0.12 * pk.call("thun") + (0.1 if pk.call("tempest") else 0.0):
+			var l := roundi(st["atk"] * 0.5)
+			d += l
+			tag += " Lightning!"
+			if pk.call("maelstrom"):
+				me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
+		if f["b"]:
+			d = mini(d, ceili(fo["max"] * 0.3))
+	else:
+		if f.get("ps", 0) and fo["hp"] > 0:
+			var p := maxi(1, ceili(fo["max"] * 0.03))
+			fo["hp"] = maxi(0, fo["hp"] - p)
+			FX.num(stage.ff, "−" + str(p), Color("#9af0b4"))
+			bars.call()
+			if fo["hp"] <= 0:
+				note.call(f["n"] + " falls to the poison.")
+				await nap(450)
+				return
+		if f["b"] and not f.get("en", 0) and fo["hp"] < fo["max"] * 0.5:
+			f["en"] = 1
+			f["atk"] = roundi(f["atk"] * 1.25)
+			note.call(f["n"] + " enrages!")
+			FX.flash(stage, Color(1, 0.16, 0.08, 0.35))
+			FX.burst(stage.ff, Color("#ff5a3a"), 18)
+			await nap(600)
+		if f["tr"].has("clumsy") and randf() < 0.2:
+			_anim_fig(stage.figf, "stum")
+			FX.num(stage.ff, "Miss", Color.WHITE)
+			note.call(f["n"] + " stumbles and misses!")
+			await nap(500)
+			return
+		if G.rt_l("soh") > 0 and randf() < G.rt_v("soh"):
+			stage.vm.play("block")
+			FX.num(stage.fm, "Blocked", Color("#bfefff"))
+			note.call("Your warrior monk turns aside %s’s strike!" % f["n"])
+			await nap(600)
+			return
+		if randf() < 0.07 * pk.call("wind") + st["dodge"]:
+			var t: String = "You dodge %s’s strike!" % f["n"]
+			if pk.call("tempest"):
+				var l := roundi(st["atk"] * 0.8)
+				fo["hp"] = maxi(0, fo["hp"] - l)
+				t += " Lightning strikes back for %d." % l
+				if pk.call("maelstrom"):
+					me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
+			_anim_fig(stage.figm, "dodge")
+			stage.vm.play("block")
+			FX.num(stage.fm, "Dodged", Color("#bfefff"))
+			if pk.call("tempest"):
+				FX.flash(stage, Color(1, 0.98, 0.67, 0.6))
+				FX.slash(stage.ff, Color("#fff27a"), 90, true)
+			bars.call()
+			note.call(t)
+			await nap(700)
+			return
+		d = maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - st["def"] * 0.5) * tm))
+		if f["tr"].has("duelist") and randf() < 0.2:
+			d = roundi(d * 1.7)
+			crit = true
+	# the strike
+	var bx: Vector2 = stage.base.get(att, att.position)
+	var lw := att.size.x * 0.32 * (1 if is_me else -1)
+	var lu := att.create_tween()
+	lu.tween_property(att, "position:x", bx.x + lw, 0.16).set_ease(Tween.EASE_OUT)
+	(stage.vm if is_me else stage.vf).play("attack%d" % G.rnd(1, 3))
+	await nap(180)
+	var back := att.create_tween()
+	back.tween_property(att, "position:x", bx.x, 0.16)
+	tgt["hp"] = maxi(0, tgt["hp"] - d)
+	if is_me and tgt["hp"] <= 0 and f["tr"].has("standfast") and not f["used"]:
+		f["used"] = 1
+		tgt["hp"] = 1
+	if not is_me and tgt["hp"] <= 0 and pk.call("second") and not me["used"]:
+		me["used"] = 1
+		tgt["hp"] = ceili(me["max"] * 0.4) if pk.call("moonveil") else 1
+		tag += " Undying Spirit!"
+	if not is_me and tgt["hp"] <= 0 and G.rt_l("kag") > 0 and not int(G.S.get("kgu", 0)):
+		G.S["kgu"] = 1
+		tgt["hp"] = ceili(me["max"] * G.rt_v("kag"))
+		tag += " Your kagemusha takes the blow!"
+	if not is_me:
+		me["rage"] = 1
+	if not is_me and f["tr"].has("regen"):
+		fo["hp"] = mini(fo["max"], fo["hp"] + ceili(fo["max"] * 0.03))
+	if is_me and fo["hp"] > 0 and f["tr"].has("counter") and randf() < 0.25:
+		me["hp"] = maxi(0, me["hp"] - maxi(1, roundi(f["atk"] / 2.0)))
+	if not is_me and me["hp"] > 0 and pk.call("kaeshi") and randf() < 0.2 * pk.call("kaeshi") + (0.2 if pk.call("orochi") else 0.0):
+		fo["hp"] = maxi(0, fo["hp"] - maxi(1, roundi(st["atk"] / 2.0)))
+	if is_me and st["leech"]:
+		me["hp"] = mini(me["max"], me["hp"] + ceili(d * st["leech"]))
+	if is_me and fo["hp"] > 0 and G.rt_l("wak") > 0:
+		var w := maxi(1, roundi(st["atk"] * G.rt_v("wak") * (1 + minf(0.1, 0.005 * G.S["wins"]))))
+		fo["hp"] = maxi(0, fo["hp"] - w)
+		tag += " Your squire adds %d." % w
+	if is_me and fo["hp"] > 0 and G.rt_l("shi") > 0 and not f.get("ps", 0) and randf() < G.rt_v("shiP"):
+		f["ps"] = 1
+		tag += " Poisoned!"
+	var hv: SamuraiView = stage.vf if is_me else stage.vm
+	hv.modulate = Color(1.5, 0.55, 0.45)
+	var sc: Color = (hex(["#cfd8e3", "#8fd3ff", "#9af0b4", "#ffd166"][G.wr_of()]) if is_me else Color("#ff5a4a"))
+	FX.slash(el, sc, -28 if is_me else 208, crit)
+	FX.burst(el, Color("#ffd166") if crit else (Color.WHITE if is_me else Color("#ff8a7a")), 16 if crit else 8)
+	FX.num(el, ("CRIT −" if crit else "−") + str(d), Color("#ffd166") if crit else Color.WHITE, crit)
+	_shake_fighter(el)
+	if crit:
+		FX.quake(stage.get_parent())
+	if tag.contains("Lightning"):
+		FX.flash(stage, Color(1, 0.98, 0.67, 0.6))
+	bars.call()
+	note.call("%s strikes for %d%s%s" % [G.S["name"] if is_me else f["n"], d, " — a critical hit!" if crit else ".", tag])
+	await nap(450)
+	if is_instance_valid(hv):
+		hv.modulate = Color.WHITE
+
+func _shake_fighter(el: Control) -> void:
+	var fig: Control = el.get_child(0)
+	var b: Vector2 = fight_stage.base.get(fig, fig.position)
+	var tw := fig.create_tween()
+	tw.tween_property(fig, "position:x", b.x - 6, 0.075)
+	tw.tween_property(fig, "position:x", b.x + 6, 0.15)
+	tw.tween_property(fig, "position:x", b.x, 0.075)
+
+func _anim_fig(fig: Control, kind: String) -> void:
+	var b: Vector2 = fight_stage.base.get(fig, fig.position)
+	var tw := fig.create_tween()
+	if kind == "dodge":
+		tw.tween_property(fig, "position", b + Vector2(-0.22 * fig.size.x, -0.06 * fig.size.y), 0.21)
+		tw.tween_property(fig, "position", b, 0.21)
+	else:
+		tw.tween_property(fig, "position:x", b.x - 0.12 * fig.size.x, 0.21)
+		tw.parallel().tween_property(fig, "rotation", deg_to_rad(14), 0.21)
+		tw.tween_property(fig, "position:x", b.x, 0.21)
+		tw.parallel().tween_property(fig, "rotation", 0.0, 0.21)
+
+func _down(_f: Control, fig: Control, dir: int) -> void:
+	var b: Vector2 = fight_stage.base.get(fig, fig.position)
+	var tw := fig.create_tween()
+	tw.tween_property(fig, "position:x", b.x + dir * 0.04 * fig.size.x, 0.16)
+	tw.tween_property(fig, "position", b + Vector2(dir * 0.18 * fig.size.x, 0.04 * fig.size.y), 0.94).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(fig, "rotation", deg_to_rad(82 * dir), 0.94).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(fig, "scale", Vector2(0.85, 0.85), 0.94)
+	tw.parallel().tween_property(fig, "modulate", Color(0.5, 0.5, 0.5), 0.94)
+
+func _hop(fig: Control) -> void:
+	var b: Vector2 = fight_stage.base.get(fig, fig.position)
+	var tw := fig.create_tween()
+	tw.tween_property(fig, "position:y", b.y - 0.08 * fig.size.y, 0.27)
+	tw.tween_property(fig, "position:y", b.y, 0.28)
+
+func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary) -> void:
+	var S = G.S
+	S["rest"] = 1
+	S["inf"] = ""
+	if not won:
+		S["losses"] += 1
+		end_run(false, "", f)
+		return
+	var msg := G.win_fight(me["hp"], f, st)
+	var fin := func():
+		if G.S["st"] > D.NS:
+			end_run(true, msg)
+		else:
+			ui(msg)
+	if f["b"]:
+		msg += "\nThe warlord’s treasure is yours."
+		var t := mini(4, int(f["s"] / D.BE))
+		var got := G.roll_chest(t)
+		G.save()
+		open_chest(t, got, fin)
+	else:
+		fin.call()
+
+# ---------------- end of a run ----------------
+func end_run(v: bool, msg: String, foe = null) -> void:
+	var r := G.end_run(v)
+	clear(true)
+	if v or foe == null:
+		hero_title(app, "将軍" if v else "敗", "You are Shogun" if v else "Your run has ended")
+		var c := card()
+		if msg != "":
+			rt(c, msg)
+		lbl(c, "Reached stage %d · %d wins · %d defeats" % [r["st"], r["wins"], r["losses"]], "Mute")
+		rt(c, "[b]+%d Honor[/b] %s" % [r["h"], mute("(total %d)" % G.M["honor"])])
+		if r["ex"] != "":
+			rt(c, r["ex"])
+		var b := btn(app, "Return to the Hall", func(): hall())
+		b.name = "hall"
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		return
+	var fled: bool = foe.get("fled", false)
+	# the fallen samurai
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(240, 250)
+	box.clip_contents = true
+	centered(app, box)
+	var fig := SamuraiView.make(r["lk"], r["cls"], 150, false)
+	box.add_child(fig)
+	fig.position = Vector2(45, 250 - 150 * 1.57)
+	fig.pivot_offset = Vector2(75, 150 * 1.57)
+	var tw := fig.create_tween()
+	tw.tween_property(fig, "position:x", fig.position.x - 8, 0.33)
+	tw.parallel().tween_property(fig, "rotation", deg_to_rad(-3), 0.33)
+	tw.tween_property(fig, "position:x", fig.position.x + 7, 0.33)
+	tw.parallel().tween_property(fig, "rotation", deg_to_rad(3), 0.33)
+	tw.parallel().tween_property(fig, "modulate", Color(1.8, 1.8, 1.8), 0.2)
+	tw.tween_property(fig, "rotation", deg_to_rad(-14), 0.55)
+	tw.parallel().tween_property(fig, "position:y", fig.position.y + 8, 0.55)
+	tw.parallel().tween_property(fig, "modulate", Color(0.75, 0.75, 0.75), 0.55)
+	tw.tween_property(fig, "rotation", deg_to_rad(88), 0.99).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(fig, "position", Vector2(fig.position.x - 50, fig.position.y), 0.99)
+	tw.parallel().tween_property(fig, "scale", Vector2(0.62, 0.62), 0.99)
+	tw.parallel().tween_property(fig, "modulate", Color(0.45, 0.45, 0.45, 0.85), 0.99)
+	var sl := FX.Slash.new()
+	sl.c = Color.WHITE
+	sl.big = true
+	sl.size = Vector2(240, 250)
+	sl.position = Vector2(0, -15)
+	sl.pivot_offset = Vector2(0, 100)
+	sl.rotation = deg_to_rad(-28)
+	box.add_child(sl)
+	var stw := sl.create_tween()
+	stw.tween_interval(0.26)
+	stw.tween_method(sl._set_p, 0.0, 1.0, 0.18)
+	stw.tween_interval(0.55)
+	stw.tween_method(sl._set_a, 1.0, 0.0, 1.2)
+	var txt := VBoxContainer.new()
+	txt.add_theme_constant_override("separation", 8)
+	txt.modulate.a = 0.0
+	app.add_child(txt)
+	lbl(txt, "敗", "Kanji", true)
+	lbl(txt, "%s has fallen" % r["name"], "H1", true)
+	lbl(txt, "You fled the duel. A samurai does not run." if fled else "Slain by a better shogun.", "", true)
+	lbl(txt, ("%s stood unbroken." % foe["n"]) if fled else ("%s cut you down." % foe["n"]), "Mute", true)
+	var lg := lbl(txt, "Try again to become a legend.", "H2", true)
+	lg.add_theme_color_override("font_color", Color("#8b2a24"))
+	var c2 := card(txt)
+	rt(c2, mute("%d wins · reached stage %d · [b]+%d Honor[/b] (total %d)" % [r["wins"], r["st"], r["h"], G.M["honor"]]), 0, true)
+	var b2 := Button.new()
+	b2.text = "Rise again"
+	b2.name = "hall"
+	b2.pressed.connect(func(): hall())
+	centered(txt, b2)
+	var ttw := txt.create_tween()
+	ttw.tween_interval(1.8)
+	ttw.tween_property(txt, "modulate:a", 1.0, 1.0)
