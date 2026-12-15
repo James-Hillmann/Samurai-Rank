@@ -96,6 +96,18 @@ func run(main) -> void:
 	await wait(0.3)
 	print("PREVIEW look h ", G.S["lk"]["h"], " shown ", m.pin_view.vm.look["h"], " y ", m.pin_view.position.y)
 	await shot("customize_after")
+	G.S["g"] = "Man"; G.S["lk"]["fh"] = 5; G.S["lk"]["mk"] = 0
+	m.customize_screen()
+	await wait(0.3)
+	await shot("cust_man")
+	G.S["g"] = "Woman"; G.S["lk"]["fh"] = 0; G.S["lk"]["mk"] = 3
+	m.customize_screen()
+	await wait(0.3)
+	await shot("cust_woman")
+	press("White powder and red lips")
+	await wait(0.3)
+	print("FACE mk ", G.S["lk"]["mk"])
+	await shot("cust_woman_powder")
 	# a road event and an ambush
 	G.S["ev"] = "monk"; m.tab = "q"; m.ui()
 	await shot("event")

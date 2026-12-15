@@ -149,4 +149,5 @@ func draw_layer(ci: CanvasItem, kind: String) -> void:
 			ci.draw_texture_rect_region(P.tex[anim], dst, src)
 		"front":
 			ci.draw_set_transform_matrix(base)
+			P.face_front(ci, plan, anim, f)
 			P.gear_front(ci, plan, m, base)

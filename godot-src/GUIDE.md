@@ -68,6 +68,8 @@ python3 tools/pack_art.py godot
 
 Those unpacked files are ignored by git, so they stay on your computer.
 
+`art/face.json` (where the face sits in each painted frame, for beards and makeup) is committed. If the painted art ever changes, run `python3 tools/face_points.py` after unpacking to rebuild it.
+
 
 The ByteBox and CraftPix art may be used in your game, but not shared on its own. An exported game is fine to publish. Don't upload this whole project folder (with `art/`) to a public repo; keep the project on your computer or in a private repo, and publish only the export.
 

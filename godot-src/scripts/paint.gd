@@ -10,12 +10,18 @@ var tex: Dictionary = {}      # anim -> strip texture
 var gtex: Dictionary = {}     # anim -> group map texture
 var fw := 453.0
 var fh := 300.0
+var face: Dictionary = {}     # face.json: the visible face in each frame (from tools/face_points.py)
 
 func _ready() -> void:
 	var f := FileAccess.open("res://art/painted/paint.json", FileAccess.READ)
 	info = JSON.parse_string(f.get_as_text())
 	fw = info["fw"]
 	fh = info["fh"]
+	if FileAccess.file_exists("res://art/face.json"):
+		var ff := FileAccess.open("res://art/face.json", FileAccess.READ)
+		var fj = JSON.parse_string(ff.get_as_text())
+		if fj is Dictionary:
+			face = fj
 	for a in ANIMS:
 		tex[a] = load("res://art/painted/%s.webp" % a)
 		gtex[a] = load("res://art/painted/%s_g.webp" % a)
@@ -214,3 +220,133 @@ func gear_front(ci: CanvasItem, pl: Dictionary, m: Dictionary, base: Transform2D
 		shape(ci, PackedVector2Array([Vector2(-0.12 * s, -0.04 * s), Vector2(-0.4 * s, -0.48 * s), Vector2(-0.1 * s, -0.24 * s)]), red, K, 2.2)
 		shape(ci, PackedVector2Array([Vector2(0.12 * s, -0.04 * s), Vector2(0.4 * s, -0.48 * s), Vector2(0.1 * s, -0.24 * s)]), red, K, 2.2)
 	ci.draw_set_transform_matrix(base)
+
+# ---------- facial hair and makeup ----------
+## Facial hair ("fh"): 0 none, 1 stubble, 2 moustache, 3 goatee, 4 full beard, 5 long beard, 6 grey long beard.
+## Makeup ("mk"): 0 none, 1 red lips, 2 rosy cheeks, 3 lips and cheeks, 4 white powder (oshiroi) with red lips.
+## Drawn on the part of the face that shows under the hat, frame by frame, in frame pixels.
+func face_front(ci: CanvasItem, pl: Dictionary, a: String, f: int) -> void:
+	var l: Dictionary = pl["l"]
+	var fh := int(l.get("fh", 0))
+	var mk := int(l.get("mk", 0)) if not int(l.get("m", 0)) else 0
+	if (fh == 0 and mk == 0) or not face.has(a):
+		return
+	var fr: Array = face[a]
+	if f < 0 or f >= fr.size() or not (fr[f] is Dictionary):
+		return
+	var F: Dictionary = fr[f]
+	var b: Array = F["b"]
+	var d := float(F["d"])
+	var c := Vector2(float(F["c"][0]) + 0.5, float(F["c"][1]) + 0.5)
+	var y0 := float(b[1])
+	var h := float(b[3]) - y0 + 1.0
+	var w := float(b[2]) - float(b[0]) + 1.0
+	var poly := _face_poly(F["r"])
+	if poly.size() < 3:
+		return
+	var hc := Color("#cfc9c0") if fh == 6 else Color("#2b1f22")
+	var edge := Color(0.08, 0.05, 0.06, 0.85)
+	if mk == 4:
+		ci.draw_colored_polygon(poly, Color(0.98, 0.96, 0.93, 0.92))
+	if mk == 2 or mk == 3 or mk == 4:
+		var ch := c + Vector2(-d * 3.5 - (0.0 if d != 0.0 else 4.0), -h * 0.45)
+		for k in 5:
+			var rr := 5.5 - k * 1.0
+			ci.draw_colored_polygon(ellipse(ch, rr * 1.2, rr * 0.8, 18), Color(1.0, 0.4, 0.5, 0.16 * (0.7 if mk == 4 else 1.0)))
+		if d == 0.0:
+			var ch2 := ch + Vector2(8.0, 0)
+			for k in 5:
+				var rr := 5.5 - k * 1.0
+				ci.draw_colored_polygon(ellipse(ch2, rr * 1.2, rr * 0.8, 18), Color(1.0, 0.4, 0.5, 0.16))
+	if mk == 1 or mk == 3 or mk == 4:
+		var lp := c + Vector2(d * 1.0, -maxf(3.0, h * 0.3))
+		var lw := 3.4 if mk != 4 else 2.4
+		ci.draw_colored_polygon(ellipse(lp, lw, 1.8, 18), Color("#b5162f"))
+		ci.draw_colored_polygon(ellipse(lp + Vector2(-0.4, -0.5), lw * 0.5, 0.6, 12), Color(1, 0.6, 0.65, 0.6))
+		ci.draw_line(lp + Vector2(-lw * 0.8, 0.1), lp + Vector2(lw * 0.8, 0.1), Color("#5c0a17"), 0.9, true)
+	if fh == 0:
+		return
+	# each column of the face: its top and its jaw
+	var lo := {}
+	var hi := {}
+	for r in F["r"]:
+		for k in int(r[2]):
+			var x := int(r[0]) + k
+			lo[x] = maxi(int(lo.get(x, -1)), int(r[1]))
+			hi[x] = mini(int(hi.get(x, 9999)), int(r[1]))
+	var xs := lo.keys()
+	xs.sort()
+	# a band along the jaw: thickness up the face, hang below it (both by distance from the chin)
+	var band := func(th0: float, hang0: float, tufts: bool) -> PackedVector2Array:
+		var top := PackedVector2Array()
+		var bot := PackedVector2Array()
+		for x in xs:
+			var dist := absf(float(x) + 0.5 - c.x)
+			var colh := float(lo[x] - hi[x] + 1)
+			var th := minf(colh * 0.6, maxf(1.5, th0 - dist * 0.12))
+			var hg := maxf(0.8, hang0 - dist * 0.45)
+			if tufts and int(x) % 3 == 0:
+				hg += 1.2
+			top.append(Vector2(float(x) + 0.5, float(lo[x]) + 1.0 - th))
+			bot.append(Vector2(float(x) + 0.5, float(lo[x]) + 1.0 + hg))
+		bot.reverse()
+		top.append_array(bot)
+		return top
+	if xs.size() < 2:
+		return
+	if fh == 1:
+		ci.draw_colored_polygon(band.call(3.5, 0.6, false), Color(hc, 0.32))
+		return
+	if fh >= 4:
+		var bd: PackedVector2Array = band.call(4.5, 6.5, true)
+		if fh >= 5:
+			var tip := c + Vector2(d * 3.0, 24.0)
+			var lb := PackedVector2Array([c + Vector2(-6.0, -1.0)])
+			lb.append_array(quad(c + Vector2(-6.0, -1.0), c + Vector2(-5.5 + d * 1.0, 12.0), tip + Vector2(-1.5, 0), 10))
+			lb.append_array(PackedVector2Array([tip + Vector2(-1.5, 0), tip + Vector2(-0.3, -2.2), tip + Vector2(0.6, 1.0), tip + Vector2(1.6, -1.6)]))
+			lb.append_array(quad(tip + Vector2(1.6, -1.6), c + Vector2(5.5 + d * 1.0, 12.0), c + Vector2(6.0, -1.0), 10))
+			var mg := Geometry2D.merge_polygons(bd, lb)
+			bd = mg[0] if mg.size() > 0 else lb
+		if Geometry2D.triangulate_polygon(bd).size() > 0:
+			shape(ci, bd, hc, edge, 0.9)
+		var sc := Color(hc.lightened(0.3), 0.5) if fh != 6 else Color(hc.darkened(0.3), 0.55)
+		var n := 3
+		var ln := 20.0 if fh >= 5 else 5.0
+		for k in n:
+			var x0 := (k - 1) * 2.4
+			ci.draw_line(c + Vector2(x0, 1.0), c + Vector2(x0 * 0.5 + d * 2.0, ln), sc, 0.7, true)
+	if fh == 3:
+		var tp := PackedVector2Array([c + Vector2(-3.6, -2.0), c + Vector2(3.6, -2.0)])
+		tp.append_array(quad(c + Vector2(3.6, -2.0), c + Vector2(2.5 + d, 6.0), c + Vector2(d * 1.5, 11.0), 6))
+		tp.append_array(quad(c + Vector2(d * 1.5, 11.0), c + Vector2(-2.5 + d, 6.0), c + Vector2(-3.6, -2.0), 6))
+		shape(ci, tp, hc, edge, 1.0)
+	# moustache with every style but stubble, just above the mouth
+	var mo := c + Vector2(d * 1.0, -maxf(3.0, h * 0.3) - 1.6)
+	for side in [-1.0, 1.0]:
+		var ln2 := 4.5 if side == d or d == 0.0 else 2.6
+		var ms := PackedVector2Array([
+			mo + Vector2(0, -0.9), mo + Vector2(side * ln2 * 0.6, -1.0), mo + Vector2(side * ln2, 0.4),
+			mo + Vector2(side * (ln2 + 0.6), 3.2), mo + Vector2(side * ln2 * 0.7, 1.2), mo + Vector2(0, 0.9)])
+		shape(ci, ms, hc, edge, 0.7)
+
+## The outline of the visible face, from its pixel runs.
+func _face_poly(runs: Array) -> PackedVector2Array:
+	var rows := {}
+	for r in runs:
+		var y := int(r[1])
+		var x0 := float(r[0])
+		var x1 := float(r[0]) + float(r[2])
+		if rows.has(y):
+			rows[y] = Vector2(minf(rows[y].x, x0), maxf(rows[y].y, x1))
+		else:
+			rows[y] = Vector2(x0, x1)
+	var ys := rows.keys()
+	ys.sort()
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for y in ys:
+		left.append(Vector2(rows[y].x, y)); left.append(Vector2(rows[y].x, y + 1))
+		right.append(Vector2(rows[y].y, y)); right.append(Vector2(rows[y].y, y + 1))
+	right.reverse()
+	left.append_array(right)
+	return left

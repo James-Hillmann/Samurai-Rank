@@ -46,7 +46,7 @@ func col(t: String, c: String) -> String:
 	return "[color=%s]%s[/color]" % [c, t]
 
 func look() -> Dictionary:
-	return {"a": pick(D.ARM), "c": pick(D.ACC), "s": pick(D.SKIN), "h": rnd(0, 3), "x": rnd(0, 1), "m": rnd(0, 1)}
+	return {"a": pick(D.ARM), "c": pick(D.ACC), "s": pick(D.SKIN), "h": rnd(0, 3), "x": rnd(0, 1), "m": rnd(0, 1), "fh": pick([0, 0, 0, 1, 2, 3, 4, 5, 6])}
 
 # ---------- save ----------
 func save() -> void:

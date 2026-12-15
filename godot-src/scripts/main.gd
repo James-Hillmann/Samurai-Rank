@@ -925,7 +925,7 @@ func customize_screen() -> void:
 	var c := card()
 	cust_ui(c, G.S["lk"], func():
 		G.M["lk"] = G.S["lk"].duplicate()
-		G.save(), G.S["cls"], pv)
+		G.save(), G.S["cls"], pv, str(G.S.get("g", "")))
 	var b := btn(app, "Done", func(): ui(); to_top())
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -950,11 +950,11 @@ func _pin() -> void:
 	pin_view.position = Vector2(o.x, maxf(0.0, o.y))
 	pin_view.size = Vector2(pin_ph.size.x, ShrineView.H)
 
-func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = null) -> void:
+func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = null, gen := "") -> void:
 	for ch in el.get_children():
 		el.remove_child(ch)
 		ch.queue_free()
-	var redo := func(): cust_ui(el, l, cb, cls, pv); if cb.is_valid(): cb.call()
+	var redo := func(): cust_ui(el, l, cb, cls, pv, gen); if cb.is_valid(): cb.call()
 	if pv != null:
 		pv.set_look(l, cls)
 	else:
@@ -1007,7 +1007,13 @@ func cust_ui(el: VBoxContainer, l: Dictionary, cb: Callable, cls: String, pv = n
 	swatches.call("Skin", "s", D.SKIN)
 	toggles.call("Headgear", "h", ["Lacquered hat", "Iron war hat", "Horned war hat", "Straw hat"])
 	toggles.call("Hair", "x", ["Short", "Long"])
+	if gen != "Woman":
+		toggles.call("Facial hair", "fh", ["None", "Stubble", "Moustache", "Goatee", "Full beard", "Long beard", "Grey long beard"])
+	if gen != "Man":
+		toggles.call("Makeup", "mk", ["None", "Red lips", "Rosy cheeks", "Lips and cheeks", "White powder and red lips"])
 	toggles.call("Face mask", "m", ["Off", "On"])
+	if int(l.get("m", 0)) and gen != "Man":
+		lbl(el, "Makeup is hidden while the face mask is on.", "Mute")
 	rt(el, "[b]Earned luxuries[/b] " + mute("(unlocked by levels and ascensions)"))
 	toggles.call("Mantle", "mt", ["Off", "On"], true)
 	toggles.call("Helmet crest", "cr", ["None", "Gold crescent", "Dragon crest"], true)
@@ -1101,13 +1107,14 @@ func create_screen() -> void:
 	var cu := VBoxContainer.new()
 	cu.add_theme_constant_override("separation", 6)
 	ap.add_child(cu)
-	var refresh_cu := func(): cust_ui(cu, lk, Callable(), cls[0], pv)
+	var refresh_cu := func(): cust_ui(cu, lk, Callable(), cls[0], pv, g[0])
 	var gbtns := []
 	for v in ["Woman", "Man"]:
 		var val: String = v
 		var b := btn(gr, v, func():
 			g[0] = val
 			lk["x"] = 1 if val == "Woman" else 0
+			lk[("fh" if val == "Woman" else "mk")] = 0
 			for x in gbtns:
 				x.theme_type_variation = "AltOn" if x.text == val else "AltButton"
 			refresh_cu.call(), "AltOn" if v == g[0] else "AltButton")
