@@ -874,7 +874,7 @@ func perk_cards() -> void:
 		var st := "Owned" if G.pk(k) else ("Ready: can appear in your next kago choice" if L["req"].all(func(r): return G.pk(r) > 0) else "Locked")
 		var needs := []
 		for r in L["req"]:
-			needs.append(("✓ " if G.pk(r) else "✗ ") + D.PK[r]["n"])
+			needs.append(("● " if G.pk(r) else "○ ") + D.PK[r]["n"])
 		rt(lc, "[b]%s[/b] %s\n%s\n%s" % [L["n"], mute(D.GOD[L["g"][0]]["n"] + " + " + D.GOD[L["g"][1]]["n"]), mute(L["d"]), mute("Needs " + " and ".join(needs) + " · [b]" + st + "[/b]")])
 
 func perk_pick(msg: String) -> void:
