@@ -30,13 +30,14 @@ Files, in load order:
 | File | What is in it |
 | --- | --- |
 | `js/art.js` | Paths to the pictures in `assets/` and per-frame sprite metadata. Generated data. |
+| `js/render/pack.js` | Reads the samurai sprite sheets out of `assets/samurai.pak` at startup (`unpackArt`). |
 | `js/core/util.js` | Tiny helpers: DOM lookup, random, number formatting, base colour palettes. |
 | `js/render/paint.js` | Painted samurai: recolours the sprite strips per look, draws gear, plays animations. |
 | `js/render/fx.js` | Battle effects: slashes, damage numbers, flashes, screen shake. |
 | `js/data/cosmetics.js` | Extra colours, unlockable cosmetics, preset looks. |
 | `js/data/gear.js` | Names, classes, rarities, weapon and armour names, weapon abilities, chest tiers. |
 | `js/data/boons.js` | Gods, boons and legendary boons. |
-| `js/data/enemies.js` | Enemy weaknesses and strengths, boss names. |
+| `js/data/enemies.js` | Enemy weaknesses and strengths, boss names, and each boss's title, look and lines (`BOSSD`). |
 | `js/data/progression.js` | Ranks, dojo students, ascension handicaps, Hall of Legacy upgrades. |
 | `js/state.js` | Save data (M = permanent, S = current run), load/save, and the economy formulas. |
 | `js/systems/stats.js` | Player stats, base weapon/armour generation, item and trait text. |
@@ -52,6 +53,7 @@ Files, in load order:
 | `js/systems/road.js` | Scouts, bribes, the temple and the travelling merchant. |
 | `js/systems/retainers.js` | Retainers: up to two hired followers per run, their effects, costs and the Shop card. |
 | `js/ui/tabs.js` | The Quest, Dojo, Shop and Hero tabs (and the old Gear tab, tabG0). |
+| `js/systems/dialogue.js` | Boss dialogue boxes on the battle stage (`talk`, `bossD`). |
 | `js/systems/combat.js` | The duel loop and what happens when it ends. |
 | `js/systems/run.js` | End of a run, the Hall of Legacy, and character creation. |
 | `js/main.js` | Once-a-second income tick and startup. |
@@ -65,5 +67,6 @@ Files, in load order:
 - **State.** `M` is permanent progress (Honor, legacy upgrades, ascension). `S` is the current run and is `null` between runs. Both are saved together in local storage under the key `samurai-rank-v3` (`js/state.js`). Changing the shape of `S` or `M` can break existing players' saves, so new fields need a safe default when missing.
 - **Short names.** The code uses terse names throughout (`pk` = boon rank, `lg` = legacy rank, `CL` = classes, `PK` = boons, `LEGD` = legendary boons, `CH` = chests, `EV` = road events). Follow the existing style in a file.
 - **Leftovers from older versions.** `gen0`, `itHTML0` and `tabG0` are the earlier versions of `gen`, `itHTML` and `tabG`. `gen` still calls `gen0` for weapons and armour; `itHTML0` and `tabG0` are unused.
-- **Sprite sheets.** `assets/samurai/<animation>.webp` is the artwork. `assets/samurai/<animation>-groups.webp` marks which body part each pixel belongs to, as a grey level (see `PG` in `js/render/paint.js`). The two must stay pixel-aligned, and the groups file should not be recompressed in a way that shifts its grey levels, or parts will take the wrong colour.
+- **Sprite sheets are packed.** The samurai art is ByteBox's "Samurai Character" pack, which may be used in the game but not shared as files on its own, so the sheets are not in the repo as loose pictures. They live in `assets/samurai.pak` (lightly scrambled, not encrypted), and `js/render/pack.js` turns them back into in-memory pictures when the game starts. `js/art.js` still names the original paths; the pack maps those paths to its contents. To edit the art: `python3 tools/pack_art.py unpack assets/samurai`, change the files, `python3 tools/pack_art.py pack assets/samurai`, then delete the folder again. Never commit `assets/samurai/` (it is in `.gitignore`). The game credits ByteBox on the win and loss screens (`CREDITS` in `js/systems/run.js`); keep that.
+- **Sprite sheets (layout).** `assets/samurai/<animation>.webp` is the artwork. `assets/samurai/<animation>-groups.webp` marks which body part each pixel belongs to, as a grey level (see `PG` in `js/render/paint.js`). The two must stay pixel-aligned, and the groups file should not be recompressed in a way that shifts its grey levels, or parts will take the wrong colour.
 - **UI.** Screens are built as HTML strings and written into `#app`. Each tab function returns `[html, bind]`, where `bind` attaches the click handlers after the HTML is on the page.

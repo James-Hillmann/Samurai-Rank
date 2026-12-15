@@ -20,8 +20,9 @@ function mk(s, b, v) {
   f.atk *= v * (A >= 2 ? 1.08 : 1) * (b ? 0.7 + 0.009 * z : 1);
   f.def *= b ? 1.05 : 1;
   if (b) {
-    f.lk.h = 2;
-    f.lk.m = 1;
+    f.bi = Math.min(BOSSD.length - 1, Math.max(0, Math.floor(s / BE) - 1));
+    f.ti = BOSSD[f.bi].ti;
+    f.lk = Object.assign({}, BOSSD[f.bi].lk);
   }
   let nw = b ? 0 : s <= 7 ? 2 : s <= 18 ? 1 : rnd(0, 1);
   const ns = b ? (A >= 7 ? 2 : 1) : s <= 7 ? rnd(0, 1) : s <= 18 ? 1 : 2;

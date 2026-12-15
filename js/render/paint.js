@@ -379,7 +379,10 @@ const loadImg = (src) =>
     i.src = src;
   });
 function preload() {
-  return decodePaint(loadImg).catch(() => {});
+  // The sprite sheets come out of assets/samurai.pak first (js/render/pack.js).
+  return unpackArt()
+    .then(() => decodePaint(loadImg))
+    .catch(() => {});
 }
 // samurai(look, class, weaponTier, bust, armourTier, tint) returns HTML for a portrait.
 const samurai = (l, cls, wr, bust, at, tint) => {

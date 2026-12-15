@@ -58,6 +58,15 @@ If you'd rather have the Godot build be the main page, rename the current `index
 
 ## 4. Keep the art in the game, not in a public repo
 
+The ByteBox frames are not stored in this repo as loose files. Before you open the project the first time, run this from the repo root to unpack them into `art/painted/`:
+
+```
+python3 tools/pack_art.py godot
+```
+
+Those unpacked files are ignored by git, so they stay on your computer.
+
+
 The ByteBox art may be used in your game, but not shared on its own. An exported game is fine to publish. Don't upload this whole project folder (with `art/`) to a public repo; keep the project on your computer or in a private repo, and publish only the export.
 
 ## What's where

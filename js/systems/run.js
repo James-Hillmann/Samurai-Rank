@@ -1,4 +1,14 @@
 // End of a run, the Hall of Legacy, and character creation.
+// The big start button: a kanji, a call to battle and a small line under it.
+const GOQ = [
+  ["抜刀", "Draw your blade"],
+  ["出陣", "March to battle"],
+  ["武士道", "Heed the call of Bushidō"],
+  ["剣の道", "Walk the Way of the Sword"],
+];
+const bigGo = (id, q, sub) =>
+  `<div class='gowrap'>${"<i class='petal'></i>".repeat(7)}<button id='${id}' class='bigo'><span class='gk'>${q[0]}</span><span class='gt'>${q[1]}</span><span class='gs'>${sub}</span></button></div>`;
+const CREDITS = `<p class='credits'>Credits · Samurai character art: “Samurai Character” by <a href='https://bytebox.itch.io/samurai-character' target='_blank' rel='noopener'>ByteBox</a>.</p>`;
 function endRun(v, msg, foe) {
   M.maxLvl = Math.max(M.maxLvl || 1, S.lvl);
   const h = Math.round(
@@ -13,7 +23,7 @@ function endRun(v, msg, foe) {
       .map((u) => " Cosmetic unlocked: " + u.n + ".")
       .join("")}</p>`;
   }
-  const info = `<div class='hero'><div class='kanji'>${v ? "将軍" : "敗"}</div><h1>${v ? "You are Shogun" : "Your run has ended"}</h1></div><div class='card'><p>${msg}</p><p class='mute'>Reached stage ${Math.min(S.st, NS)} · ${S.wins} wins · ${S.losses} defeats</p><p><b>+${h} Honor</b> <span class='mute'>(total ${M.honor})</span></p>${ex}</div><button id='hh'>Return to the Hall</button>`;
+  const info = `<div class='hero'><div class='kanji'>${v ? "将軍" : "敗"}</div><h1>${v ? "You are Shogun" : "Your run has ended"}</h1></div><div class='card'><p>${msg}</p><p class='mute'>Reached stage ${Math.min(S.st, NS)} · ${S.wins} wins · ${S.losses} defeats</p><p><b>+${h} Honor</b> <span class='mute'>(total ${M.honor})</span></p>${ex}</div>${bigGo("again", v ? ["再戦", "Climb the mountain again"] : ["七転八起", "Fall seven times, rise eight"], v ? "Begin a new run · harder ascensions wait in the Hall" : "Begin a new run")}<div class='gohall'><button class='alt' id='hh'>Return to the Hall</button></div>${CREDITS}`;
   const fig = S.lk ? pl() : "",
     st = Math.min(S.st, NS),
     wins = S.wins;
@@ -25,16 +35,18 @@ function endRun(v, msg, foe) {
   if (v || !foe) {
     $("#app").innerHTML = info;
     $("#hh").onclick = () => hall();
+    $("#again").onclick = create;
     return;
   }
   $("#app").innerHTML =
-    `<div class='death'><div class='dfig'>${fig}<i class='slash'></i></div><div class='dtxt'><div class='kanji'>敗</div><h1>${sn} has fallen</h1><p>${fled ? "You fled the duel. A samurai does not run." : "Slain by a better shogun."}<br><span class='mute'>${fled ? foeN + " stood unbroken." : foeN + " cut you down."}</span></p><p class='lg'>Try again to become a legend.</p><div class='card'><p class='mute' style='margin:0'>${wins} wins · reached stage ${st} · <b>+${h} Honor</b> (total ${M.honor})</p></div><button id='hh'>Rise again</button></div></div>`;
+    `<div class='death'><div class='dfig'>${fig}<i class='slash'></i></div><div class='dtxt'><div class='kanji'>敗</div><h1>${sn} has fallen</h1><p>${fled ? "You fled the duel. A samurai does not run." : "Slain by a better shogun."}<br><span class='mute'>${fled ? foeN + " stood unbroken." : foeN + " cut you down."}</span>${!fled && bossD(foe) ? `<br><i class='bq'>“${bossD(foe).win}”</i>` : ""}</p><p class='lg'>Try again to become a legend.</p><div class='card'><p class='mute' style='margin:0'>${wins} wins · reached stage ${st} · <b>+${h} Honor</b> (total ${M.honor})</p></div>${bigGo("again", ["七転八起", "Fall seven times, rise eight"], "Rise again · begin a new run")}<div class='gohall'><button class='alt' id='hh'>Return to the Hall</button></div>${CREDITS}</div></div>`;
   $("#hh").onclick = () => hall();
+  $("#again").onclick = create;
 }
 function hall(msg) {
   const a = M.asc;
   $("#app").innerHTML =
-    `<div class='hero'><div class='kanji'>侍</div><h1>Samurai Rank</h1><p class='mute'>Climb ${NS} stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts.</p></div>${msg ? `<div class='card'>${msg}</div>` : ""}<div class='card'><div class='row'><h2>Hall of Legacy</h2><span>Honor <b>${M.honor}</b></span></div><p class='mute'>Best stage: ${M.best}. Honor permanently strengthens every future run.</p>${LG.map(
+    `<div class='hero'><div class='kanji'>侍</div><h1>Samurai Rank</h1><p class='mute'>Climb ${NS} stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts.</p></div>${msg ? `<div class='card'>${msg}</div>` : ""}${bigGo("go", pick(GOQ), M.best ? "Begin a new run · best stage " + M.best : "Begin your first run")}<div class='card'><div class='row'><h2>Hall of Legacy</h2><span>Honor <b>${M.honor}</b></span></div><p class='mute'>Best stage: ${M.best}. Honor permanently strengthens every future run.</p>${LG.map(
       (g) => {
         const r = lg(g.k),
           c = g.k === "life" ? 60 : 5 * (r + 1);
@@ -46,7 +58,7 @@ function hall(msg) {
       ASC.slice(0, a)
         .map((t, i) => `<li>A${i + 1}: ${t}</li>`)
         .join("") || "<li>No modifiers</li>"
-    }</ul></div><button id='go'>Begin a new run</button>`;
+    }</ul></div>`;
   $$(".lgb").forEach(
     (b) =>
       (b.onclick = () => {

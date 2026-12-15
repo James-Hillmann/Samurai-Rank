@@ -87,6 +87,7 @@ async function fight(i) {
         fxFlash($("#stage"), "rgba(255,40,20,.35)");
         burst($("#ff"), "#ff5a3a", 18);
         await nap(600);
+        if (bossD(f)) await talk(f, [bossD(f).rage]);
       }
       if (f.tr.includes("clumsy") && Math.random() < 0.2) {
         $("#ff").classList.add("stum");
@@ -186,6 +187,11 @@ async function fight(i) {
     await nap(450);
     el.classList.remove("hit");
   };
+  if (bossD(f)) {
+    note(f.n + ", " + f.ti + ".");
+    await talk(f, bossD(f).intro);
+    note("Steel is drawn.");
+  }
   if (rtL("yar")) {
     await nap(350);
     let j = Math.max(1, Math.round(st.atk * rtV("yar") * (f.b ? 2 : 1)));
@@ -203,6 +209,7 @@ async function fight(i) {
     await hit((turn + (f.amb && !rtL("shi") ? 1 : 0)) % 2 === 0);
     turn++;
   }
+  if (bossD(f)) await talk(f, [me.hp > 0 ? bossD(f).lose : bossD(f).win]);
   await nap(300);
   if (me.hp > 0) {
     $("#ff").classList.add("down");

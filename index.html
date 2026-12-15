@@ -14,6 +14,7 @@
 <script>window.addEventListener("error",function(e){var a=document.getElementById("app");if(a&&!a.getAttribute("data-ok"))a.innerHTML='<div class="card"><b>The game could not start.</b><p class="mute">'+String(e.message)+'</p><p class="mute">Try reloading, or open the downloaded game file in a normal browser tab.</p></div>'})</script>
 <!-- Load order matters: these are plain scripts sharing one global scope. -->
 <script src="js/art.js"></script>
+<script src="js/render/pack.js"></script>
 <script src="js/core/util.js"></script>
 <script src="js/render/paint.js"></script>
 <script src="js/render/fx.js"></script>
@@ -36,6 +37,7 @@
 <script src="js/systems/road.js"></script>
 <script src="js/systems/retainers.js"></script>
 <script src="js/ui/tabs.js"></script>
+<script src="js/systems/dialogue.js"></script>
 <script src="js/systems/combat.js"></script>
 <script src="js/systems/run.js"></script>
 <script src="js/main.js"></script>

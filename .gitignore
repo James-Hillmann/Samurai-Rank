@@ -1,0 +1,3 @@
+# ByteBox samurai art: kept only inside assets/samurai.pak (see tools/pack_art.py)
+assets/samurai/
+godot-src/art/painted/*.webp
