@@ -46,6 +46,7 @@ func _ready() -> void:
 		_test.run(self)
 
 func _process(delta: float) -> void:
+	_fling(delta)
 	_pin()
 	_acc += delta
 	if _acc >= 1.0:
@@ -56,6 +57,68 @@ func _process(delta: float) -> void:
 			_tk += 1
 			if _tk % 5 == 0:
 				G.save()
+
+# ---------- touch scrolling ----------
+# A drag anywhere scrolls the page, even when it starts on a button, and a quick
+# swipe keeps gliding. A button the drag started on is let go, so it doesn't fire.
+var _t_id := -1
+var _t_start := Vector2.ZERO
+var _t_drag := false
+var _t_vel := 0.0
+var _t_pos := 0.0
+var _t_last := 0
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			if _t_id == -1:
+				_t_id = e.index
+				_t_start = e.position
+				_t_drag = false
+				_t_vel = 0.0
+				_t_pos = float(scroll.scroll_vertical) if scroll else 0.0
+				_t_last = Time.get_ticks_msec()
+		elif e.index == _t_id:
+			_t_id = -1
+			if _t_drag:
+				_t_drag = false
+				if Time.get_ticks_msec() - _t_last > 90:
+					_t_vel = 0.0
+				get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag and e.index == _t_id and scroll != null:
+		if not _t_drag and absf(e.position.y - _t_start.y) > 12.0 and absf(e.position.y - _t_start.y) > absf(e.position.x - _t_start.x):
+			_t_drag = true
+			_t_pos = float(scroll.scroll_vertical)
+			_let_go_of_button.call_deferred()
+		if _t_drag:
+			var now := Time.get_ticks_msec()
+			var dt := maxf(0.001, (now - _t_last) / 1000.0)
+			_t_last = now
+			_t_pos -= e.relative.y
+			scroll.scroll_vertical = int(_t_pos)
+			_t_vel = lerpf(_t_vel, -e.relative.y / dt, 0.4)
+			get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion and _t_drag:
+		# the browser also sends the drag as mouse moves; the page has already scrolled
+		get_viewport().set_input_as_handled()
+
+## Lets go of whatever the finger pressed, away from it, so no button fires once the page scrolls.
+func _let_go_of_button() -> void:
+	var r := InputEventMouseButton.new()
+	r.button_index = MOUSE_BUTTON_LEFT
+	r.pressed = false
+	r.position = Vector2(-4000, -4000)
+	r.global_position = r.position
+	Input.parse_input_event(r)
+
+func _fling(delta: float) -> void:
+	if _t_id != -1 or absf(_t_vel) < 30.0 or scroll == null:
+		if _t_id == -1:
+			_t_vel = 0.0
+		return
+	_t_pos = clampf(_t_pos + _t_vel * delta, 0.0, float(scroll.get_v_scroll_bar().max_value))
+	scroll.scroll_vertical = int(_t_pos)
+	_t_vel *= pow(0.04, delta)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -939,6 +1002,11 @@ func shrine(l: Dictionary, cls: String) -> ShrineView:
 	var v := ShrineView.make(l, cls)
 	v.name = "shrine"
 	column.add_child(v)
+	# taps on the preview stop here, so they can't press options scrolled under it; the wheel still scrolls
+	v.mouse_filter = Control.MOUSE_FILTER_STOP
+	v.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			scroll.scroll_vertical += int(60 * e.factor if e.factor > 0 else 60) * (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
 	pin_view = v
 	_pin()
 	return v
@@ -1095,6 +1163,7 @@ func create_screen() -> void:
 	nm.placeholder_text = "Your name"
 	nm.text = str(me.get("name", "")) if str(me.get("name", "")) != "Nameless" else ""
 	nc.add_child(nm)
+	_phone_text(nm, "Your samurai's name")
 	var gc := card()
 	lbl(gc, "Gender", "H2")
 	var gr := hrow(gc)
@@ -1144,8 +1213,8 @@ func create_screen() -> void:
 func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = [], keep := false) -> void:
 	clear(not keep)
 	var n := sel.size()
-	hero_title(app, "伝説", "Choose your legend")
-	lbl(app, "Start this run with up to %d legendary kago, plus the two kago each one is built on. Every legendary you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
+	hero_title(app, "加護", "Choose your kago")
+	lbl(app, "Kago are blessings from the gods. Start this run with up to %d legendary kago, plus the two kago each one is built on. Every legendary kago you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
 	var sc := card()
 	rt(sc, "[b]%s[/b]" % (("%d legendary kago · foes +%d%% health and attack" % [n, roundi(G.LPS * n * 100)]) if n else "No legendary kago · foes at normal strength"), 0, true)
 	for k in D.LEGD:
@@ -1168,7 +1237,7 @@ func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Arra
 			elif s2.size() < G.LPMAX:
 				s2.append(key)
 			legend_screen(nm, g, cls, lk, s2, true), "" if on else "AltButton", not on and n >= G.LPMAX)
-	var go := btn(app, "Begin the climb" if n else "Begin without a legend", func():
+	var go := btn(app, "Begin the climb" if n else "Begin without kago", func():
 		G.new_run(nm, g, cls, lk, sel)
 		tab = "q"
 		ui()
@@ -2084,3 +2153,21 @@ func talk(stage: Control, f: Dictionary, lines: Array) -> void:
 	if stage.gui_input.is_connected(on_tap):
 		stage.gui_input.disconnect(on_tap)
 	box.queue_free()
+
+## On a phone in a browser, Godot can't open the on-screen keyboard reliably, so a tap
+## on the box opens the browser's own text box instead and copies the answer in.
+func _phone_text(le: LineEdit, ask: String) -> void:
+	if not OS.has_feature("web") or not DisplayServer.is_touchscreen_available():
+		return
+	le.editable = false
+	le.mouse_filter = Control.MOUSE_FILTER_STOP
+	le.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			if _t_drag or not Rect2(Vector2.ZERO, le.size).has_point(e.position):
+				return
+			var js := "(function(){var v = window.prompt(%s, %s); return v === null ? null : String(v);})()" % [JSON.stringify(ask), JSON.stringify(le.text)]
+			var v = JavaScriptBridge.eval(js, true)
+			if v is String:
+				le.text = v.strip_edges().left(le.max_length)
+				le.text_changed.emit(le.text)
+			le.accept_event())

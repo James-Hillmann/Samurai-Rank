@@ -761,7 +761,7 @@ func lp_txt() -> String:
 	var names := []
 	for k in S["lp"]:
 		names.append(D.LEGD[k]["n"])
-	return " · Legends %s (foes +%d%%)" % [", ".join(names), roundi(LPS * lp_n() * 100)]
+	return " · Kago %s (foes +%d%%)" % [", ".join(names), roundi(LPS * lp_n() * 100)]
 
 func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = []) -> void:
 	M["lk"] = lk.duplicate()
