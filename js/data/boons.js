@@ -1,0 +1,96 @@
+// Gods, boons and legendary boons.
+const GOD = {
+  hach: { n: "Hachiman", t: "War", c: "#d9503f" },
+  rai: { n: "Raijin", t: "Thunder", c: "#e0b82e" },
+  fuj: { n: "Fujin", t: "Wind", c: "#2fb5a0" },
+  sus: { n: "Susanoo", t: "Storm", c: "#4a90e2" },
+  ama: { n: "Amaterasu", t: "Sun", c: "#ef8f2a" },
+  tsu: { n: "Tsukuyomi", t: "Moon", c: "#a95bd8" },
+  ina: { n: "Inari", t: "Fortune", c: "#6fb34a" },
+};
+const PK = {
+  edge: { g: "hach", n: "Banner of War", d: "+8% attack", m: 5 },
+  draw: { g: "hach", n: "Iaijutsu", d: "Your first strike each duel deals double damage", m: 1 },
+  breaker: { g: "hach", n: "Armour Breaker", d: "Your strikes ignore 6% of enemy defense", m: 3 },
+  thun: {
+    g: "rai",
+    n: "Thunderclap",
+    d: "12% chance per strike to call lightning for +50% of your attack",
+    m: 3,
+  },
+  eagle: { g: "rai", n: "Storm Eye", d: "+10% critical hit chance", m: 3 },
+  rage: {
+    g: "rai",
+    n: "Thunder Drum",
+    d: "After you are hit, your next strike deals 25% more damage",
+    m: 3,
+  },
+  wind: { g: "fuj", n: "Wind Step", d: "7% chance to dodge an attack", m: 3 },
+  kaeshi: { g: "fuj", n: "Kaeshi", d: "20% chance to counter-strike when hit", m: 2 },
+  skin: { g: "sus", n: "Serpent Hide", d: "+8% defense", m: 5 },
+  vigor: { g: "sus", n: "Iron Body", d: "+10% health", m: 5 },
+  scales: { g: "sus", n: "Orochi Scales", d: "Take 4% less damage", m: 3 },
+  blood: { g: "ama", n: "Sun’s Mercy", d: "Heal 10% of the damage you deal", m: 3 },
+  resolve: { g: "ama", n: "Dawn Renewal", d: "Recover 15% health after each victory", m: 3 },
+  meditate: { g: "ama", n: "Calm Breath", d: "Rest restores 20% more health", m: 2 },
+  second: {
+    g: "tsu",
+    n: "Undying Spirit",
+    d: "Once per duel, survive a fatal blow at 1 health",
+    m: 1,
+  },
+  luck: { g: "tsu", n: "Lucky Charm", d: "+10% chance a chest item upgrades one rarity", m: 3 },
+  fortune: { g: "ina", n: "Merchant’s Eye", d: "+10% gold from wins", m: 3 },
+  scholar: { g: "ina", n: "Scholar of War", d: "+20% experience from wins", m: 3 },
+  dojo: { g: "ina", n: "Dojo Blessing", d: "+15% dojo income", m: 4 },
+};
+const LEGD = {
+  tempest: {
+    g: ["rai", "fuj"],
+    req: ["thun", "wind"],
+    n: "Kusanagi’s Tempest",
+    d: "Every dodge unleashes lightning for 80% of your attack, and Thunderclap triggers 10% more often",
+  },
+  thunderdraw: {
+    g: ["hach", "rai"],
+    req: ["draw", "eagle"],
+    n: "Raijin’s Opening",
+    d: "Your first strike each duel is a guaranteed critical hit and deals triple damage",
+  },
+  radiance: {
+    g: ["ama", "hach"],
+    req: ["blood", "edge"],
+    n: "Amaterasu’s Radiance",
+    d: "Lifesteal is doubled, and you deal 15% more damage while above 70% health",
+  },
+  orochi: {
+    g: ["sus", "fuj"],
+    req: ["scales", "kaeshi"],
+    n: "Yamata Coils",
+    d: "Take 12% less damage and counter-strike 20% more often",
+  },
+  moonveil: {
+    g: ["tsu", "ama"],
+    req: ["second", "resolve"],
+    n: "Moonveil Rebirth",
+    d: "Undying Spirit revives you at 40% health, and Dawn Renewal heals double",
+  },
+  windfall: {
+    g: ["ina", "tsu"],
+    req: ["fortune", "luck"],
+    n: "Inari’s Windfall",
+    d: "+25% gold from wins and +15% chance for chest items to upgrade a rarity",
+  },
+  garrison: {
+    g: ["hach", "ina"],
+    req: ["breaker", "dojo"],
+    n: "Hachiman’s Garrison",
+    d: "+50% dojo income and +10% attack",
+  },
+  maelstrom: {
+    g: ["sus", "rai"],
+    req: ["vigor", "thun"],
+    n: "Susanoo’s Maelstrom",
+    d: "+25% health, and your lightning heals you for half of its damage",
+  },
+};

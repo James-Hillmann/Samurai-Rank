@@ -30,13 +30,21 @@ A single-player samurai idle RPG that runs in the browser. Create a samurai, cli
 
 ## Running it locally
 
-There is nothing to install or build. Download `index.html` and open it in a browser.
+There is nothing to install or build, but the game needs to be served rather than opened from disk:
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
 
 Progress is saved in the browser's local storage, so it stays on the device and browser you played on.
 
 ## Files
 
-- `index.html` is the whole game: markup, styles, code and art in one file.
+- `index.html` is the page. It loads the styles from `css/` and the scripts from `js/`.
+- `js/` holds the game code, split by system. `CLAUDE.md` has the full map.
+- `assets/` holds the pictures.
 - `classic.html` is the earlier version of the game, kept for reference.
 - `godot/` is a Godot browser build of the game, served at https://prisinisim.github.io/Samurai-Rank/godot/.
 
