@@ -44,13 +44,13 @@ Browsers won't run a Godot game opened straight from a file. In Godot, click the
 
 ### Put it on GitHub Pages
 
-Your Samurai-Rank repo already serves `index.html` (the browser version) and `classic.html` (the old game). To add the Godot build without replacing them:
+In your Samurai-Rank repo the Godot build is the main game: the root `index.html` just forwards visitors to the `godot/` folder. The JavaScript version is kept at `web.html` and the old game at `classic.html`. To publish a new Godot build:
 
 1. In your repo on GitHub, choose **Add file > Upload files**.
 2. Drag in a folder named `godot` that holds everything from your export folder (`index.html`, `index.js`, `index.pck`, `index.wasm` and the icons).
 3. Commit. After a minute or two it plays at `https://<your-username>.github.io/Samurai-Rank/godot/`.
 
-If you'd rather have the Godot build be the main page, rename the current `index.html` to something like `web.html` first, then upload the export's files to the top of the repo.
+Replace the files already in `godot/` with the new export's files, and the main link plays the new build.
 
 ### Or put it on itch.io
 

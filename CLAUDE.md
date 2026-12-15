@@ -2,7 +2,9 @@
 
 A single-player samurai idle RPG for the browser. Plain HTML, CSS and JavaScript: no framework, no build step, no dependencies.
 
-Live at https://prisinisim.github.io/Samurai-Rank/. GitHub Pages serves the root of `main`, so pushing to `main` deploys. `index.html` must stay at the repo root.
+Live at https://prisinisim.github.io/Samurai-Rank/. GitHub Pages serves the root of `main`, so pushing to `main` deploys.
+
+**Which page is which (since Dec 15):** the main game is now the Godot build. The root `index.html` is only a tiny redirect to `godot/`; don't put game code in it. The JavaScript game described in this file lives in `web.html` (https://prisinisim.github.io/Samurai-Rank/web.html). Everything below that says `index.html` about the JavaScript game means `web.html` now: never rewrite it as a single file, and add new `<script src>` lines there. Godot work goes in `godot-src/`, and `godot/` is only refreshed by a new export.
 
 ## Running it
 
@@ -10,17 +12,17 @@ Live at https://prisinisim.github.io/Samurai-Rank/. GitHub Pages serves the root
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. Opening `index.html` straight from disk half-works: the samurai lose their custom colours and gear, because the browser will not let a page read pixels from image files loaded off disk.
+Then open http://localhost:8000/web.html for the JavaScript game (the root page redirects to the Godot build). Opening `web.html` straight from disk half-works: the samurai lose their custom colours and gear, because the browser will not let a page read pixels from image files loaded off disk.
 
 There are no tests. After a change, load the page, start a run, win a duel, open a chest and click through all five tabs, and check the browser console for errors.
 
 ## How the code is put together
 
-The scripts are plain `<script src>` tags listed in `index.html`. They all share one global scope and run top to bottom in that order. This is deliberate: the game keeps its state in a few global variables that are reassigned from many places.
+The scripts are plain `<script src>` tags listed in `web.html`. They all share one global scope and run top to bottom in that order. This is deliberate: the game keeps its state in a few global variables that are reassigned from many places.
 
 What that means when editing:
 
-- A new file does nothing until it is added to the list in `index.html`.
+- A new file does nothing until it is added to the list in `web.html`.
 - Code that runs while a file loads (anything not inside a function) can only use things from files listed above it.
 - Functions call each other freely across files once the page has loaded, in any direction.
 - Two files must not declare the same top-level `const` or `let` name. The page will fail to load.

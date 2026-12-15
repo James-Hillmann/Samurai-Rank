@@ -62,6 +62,28 @@ var AN := [
 var AB_NAMES := {"crit": "Critical chance", "leech": "Lifesteal", "pierce": "Armour piercing", "dodge": "Evasion", "gold": "Gold find", "wis": "Wisdom", "mend": "Mending"}
 ## Which abilities each kind of gear can roll.
 var ABP := {"w": ["crit", "leech", "pierce"], "a": [], "k": ["crit", "dodge", "mend"], "o": ["gold", "wis", "crit", "leech", "dodge", "mend", "pierce"]}
+## Short descriptions for game words. Tap (or hover) an underlined word on an item to read one.
+var WD := {
+	"atk": ["Attack", "How hard each strike lands. A foe’s Defense blocks part of it."],
+	"def": ["Defense", "Blocks part of every hit you take."],
+	"hp": ["Health", "How much damage you can take. It carries over between fights, so heal in the Shop."],
+	"roll": ["Roll", "How lucky this item’s stats came out, from 80% to 125% of normal for its rarity and level. On charms it also scales the abilities."],
+	"lvl": ["Item level", "Your level when the item was found. Higher levels give bigger stats and a better sell price."],
+	"forge": ["Forged", "Each forge level adds 10% to this item’s stats for good."],
+	"r0": ["Common", "The plainest rarity. No abilities."],
+	"r1": ["Uncommon", "A little stronger than Common. No abilities."],
+	"r2": ["Rare", "Clearly stronger, and rolls 1 ability."],
+	"r3": ["Epic", "Much stronger, and rolls 1 ability."],
+	"r4": ["Legendary", "Top-tier stats, and rolls 2 abilities."],
+	"r5": ["Mythic", "The rarest and strongest gear, with 2 abilities."],
+	"crit": ["Critical chance", "Chance for your strike to deal 1.8 times its damage."],
+	"leech": ["Lifesteal", "Heals you for this share of the damage you deal."],
+	"pierce": ["Armour piercing", "Ignores this share of the foe’s Defense (up to 80%)."],
+	"dodge": ["Evasion", "Chance to dodge a foe’s strike completely (up to 35% from gear)."],
+	"gold": ["Gold find", "Extra gold from every fight you win."],
+	"wis": ["Wisdom", "Extra XP from every fight you win, so you level up faster."],
+	"mend": ["Mending", "Heals this share of your health after each win."],
+}
 var SN := {"w": "Weapon", "a": "Armour", "k": "Helmet", "o": "Charm"}
 var SLOTS := ["w", "a", "k", "o"]
 var KN := [
@@ -141,7 +163,8 @@ var TS := {"plate": ["Plate armour", "40% more defense"], "fury": ["Fury", "25% 
 var BOSS := ["Tomoe the Bandit Queen", "Kuro the Iron Monk", "Oda the Warlord", "Akechi the Shadow", "Shogun Ashikaga"]
 var RK := ["Ashigaru", "Samurai", "Hatamoto", "Gokenin", "Taisho", "Karo", "Daimyo", "Bannerman", "Warlord", "Shogun"]
 ## Dojo students: name, base cost, gold per second.
-var DB := [["Training Dummy", 15, 0.07], ["Apprentice", 100, 0.5], ["Sensei", 700, 3.6], ["Shrine Keeper", 5200, 24.0], ["Grandmaster", 40000, 180.0]]
+## Dojo students: name, first price, gold per second. Prices rise 18% per student and income grows x1.5 at each MS milestone.
+var DB := [["Training Dummy", 15, 0.06], ["Apprentice", 100, 0.4], ["Sensei", 700, 3.0], ["Shrine Keeper", 5200, 20.0], ["Grandmaster", 40000, 150.0]]
 var MS := [10, 25, 50, 100]
 var ASC := ["Enemies have 12% more health", "Enemies have 8% more attack", "Enemies have one fewer weakness", "Rest heals 20% instead of 30%", "Enemies hit 10% harder", "Chests cost 25% more", "Bosses gain an extra strength and 25% more health"]
 var LG := [

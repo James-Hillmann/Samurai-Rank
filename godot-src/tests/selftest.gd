@@ -143,8 +143,32 @@ func run(main) -> void:
 		await wait(8.0)
 		await shot("chest_done")
 		press("Collect")
+		var inv0 = G.S["inv"].size()
+		var g0 = G.S["gold"]
+		m.buy(2, 10)
+		await wait(0.3)
+		print("MULTI cost ", g0 - G.S["gold"], " = 10 x ", G.cprice(2), " items +", G.S["inv"].size() - inv0)
+		m.chest_tapped = true
+		await wait(3.5)
+		await shot("chest_multi")
+		m.scroll.scroll_vertical = 700
+		await wait(0.3)
+		await shot("chest_multi_list")
+		press("Collect")
 		m.tab = "g"; m.ui()
 		await shot("gear")
+		var w0 = G.ipw(G.S["w"])
+		press("Equip best")
+		print("EQUIP BEST weapon ", w0, " -> ", G.ipw(G.S["w"]))
+		var iv1 = G.S["inv"].size()
+		press("Sell weaker")
+		print("SELL WEAKER inv ", iv1, " -> ", G.S["inv"].size())
+		m._word("w:pierce")
+		await wait(0.2)
+		await shot("word_tip")
+		print("WORD tip ", m.get_node_or_null("word") != null)
+		if m.get_node_or_null("word"):
+			m.get_node("word").free()
 		# new gear slots, forge and reforge
 		var by = {}
 		for it in G.S["inv"]:
@@ -179,14 +203,22 @@ func run(main) -> void:
 		for b in m.app.find_children("*", "Button", true, false):
 			if b.text.begins_with("Bribe"):
 				bb.append(b)
-		bb[1].pressed.emit()
-		print("SCOUT changed ", n0 != G.S["riv"][0]["n"] + G.S["riv"][1]["n"], " BRIBE hp ", hp0, " -> ", G.S["riv"][1]["hp"])
+		print("SCOUT changed ", n0 != G.S["riv"][0]["n"] + G.S["riv"][1]["n"], " BRIBE buttons outside ambush ", bb.size())
 		await shot("quest_bribe")
 		var fa = G.mk(9, false, 1.0)
 		fa["amb"] = 1
 		fa["tag"] = "Ambush"
 		G.S["riv"] = [fa]
 		m.ui()
+		var ha = G.S["riv"][0]["hp"]
+		var bamb = []
+		for b in m.app.find_children("*", "Button", true, false):
+			if b.text.begins_with("Bribe"):
+				bamb.append(b)
+		print("BRIBE in ambush ", bamb.size())
+		if bamb.size():
+			bamb[0].pressed.emit()
+		print("BRIBE ambush hp ", ha, " -> ", G.S["riv"][0]["hp"])
 		await shot("ambush_pay")
 		press("Pay them off")
 		print("PAID stage ", G.S["st"])
@@ -207,7 +239,7 @@ func run(main) -> void:
 		# retainers
 		G.S["gold"] = 1e7
 		G.S["pend"] = 0
-		m.tab = "s"; m.ui()
+		m.tab = "r"; m.ui()
 		var hb = []
 		for b in m.app.find_children("*", "Button", true, false):
 			if b.text.begins_with("Hire"):
@@ -240,7 +272,7 @@ func run(main) -> void:
 		print("KAGEMUSHA kgu ", G.S.get("kgu") if G.S else "dead", " alive ", G.S != null)
 		if G.S != null:
 			G.S["pend"] = 0
-			m.tab = "s"; m.ui()
+			m.tab = "r"; m.ui()
 			await shot("retainers_used")
 	# boss fight
 	if G.S != null:
@@ -282,6 +314,11 @@ func run(main) -> void:
 	G.new_run("Hana", "Woman", "merchant", {"a": D.ARM[1], "c": D.ACC[2], "s": D.SKIN[0], "h": 3, "x": 1, "m": 0})
 	m.end_run(true, "The last warlord falls.")
 	await shot("victory")
+	m.create_screen()
+	await wait(0.4)
+	await shot("create_again")
+	var nmle = m.app.find_children("*", "LineEdit", true, false)
+	print("KEEP character name ", nmle[0].text if nmle.size() else "?", " me ", G.M.get("me"))
 	# rules self-check: many stages of rival generation and events
 	G.new_run("Sim", "Woman", "ronin", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}, ["garrison"])
 	var amb = 0

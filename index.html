@@ -3,45 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Samurai Rank</title>
-<meta name="claude:search" content="Samurai Rank is a single-player samurai idle RPG. Create a samurai, climb 35 stages with auto-battle duels, defeat five warlord bosses, open treasure chests with random gear, train in a clicker-style dojo for idle gold, pick perks, and ascend for harder replays. Similar to Clicker Heroes and Soda Dungeon with a Japanese look.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The main game is the Godot browser build in godot/. The earlier JavaScript version lives in web.html. -->
+<meta http-equiv="refresh" content="0; url=godot/">
+<script>location.replace("godot/" + location.search + location.hash);</script>
 </head>
-<body>
-<div id="bg"><svg id="bgs" aria-hidden="true"><defs><pattern id="uro" width="44" height="22" patternUnits="userSpaceOnUse"><rect width="44" height="22" fill="#a81d17"/><path d="M0 22A22 22 0 0 1 44 22M-22 11A22 22 0 0 1 22 11M22 11A22 22 0 0 1 66 11" fill="none" stroke="#6e0f0d" stroke-width="2"/><path d="M0 22A22 22 0 0 1 44 22M-22 11A22 22 0 0 1 22 11M22 11A22 22 0 0 1 66 11" fill="none" stroke="#d6453a" stroke-width=".8" transform="translate(0 -2)"/></pattern><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#uro)"/><rect width="100%" height="100%" fill="url(#vg)"/></svg><div class="pilw pl"></div><div class="pilw pr"></div><svg class="pag pgl" viewBox="0 0 150 300" aria-hidden="true"><g fill="#1c1210"><rect x="72" y="0" width="6" height="40"/><path d="M75 36l-30 24h60zM75 60l-34 8h68zM30 68H120L132 82H18Z"/><rect x="42" y="82" width="66" height="26" fill="#8d1a14"/><path d="M26 108H124L138 124H12Z"/><rect x="38" y="124" width="74" height="28" fill="#a81d17"/><path d="M20 152H130L146 170H4Z"/><rect x="34" y="170" width="82" height="30" fill="#8d1a14"/><path d="M14 200H136L150 220H0Z"/><rect x="28" y="220" width="94" height="80" fill="#a81d17"/><path d="M8 220H142L150 232H0Z"/></g><g fill="#c9a227"><rect x="50" y="90" width="8" height="12"/><rect x="92" y="90" width="8" height="12"/><rect x="46" y="132" width="8" height="14"/><rect x="96" y="132" width="8" height="14"/><rect x="66" y="260" width="18" height="40"/></g></svg><svg class="pag pgr" viewBox="0 0 150 300" aria-hidden="true"><g fill="#1c1210"><rect x="72" y="0" width="6" height="40"/><path d="M75 36l-30 24h60zM75 60l-34 8h68zM30 68H120L132 82H18Z"/><rect x="42" y="82" width="66" height="26" fill="#8d1a14"/><path d="M26 108H124L138 124H12Z"/><rect x="38" y="124" width="74" height="28" fill="#a81d17"/><path d="M20 152H130L146 170H4Z"/><rect x="34" y="170" width="82" height="30" fill="#8d1a14"/><path d="M14 200H136L150 220H0Z"/><rect x="28" y="220" width="94" height="80" fill="#a81d17"/><path d="M8 220H142L150 232H0Z"/></g><g fill="#c9a227"><rect x="50" y="90" width="8" height="12"/><rect x="92" y="90" width="8" height="12"/><rect x="46" y="132" width="8" height="14"/><rect x="96" y="132" width="8" height="14"/><rect x="66" y="260" width="18" height="40"/></g></svg></div>
-<div id="top"><svg class="eave" viewBox="0 0 800 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H800V22Q790 30 780 34H20Q10 30 0 22Z" fill="#1c1210"/><rect y="30" width="800" height="5" fill="#c9a227"/><path d="M0 35H800V46H0Z" fill="#7a1512"/><path d="M0 40H800" stroke="#c9a227" stroke-width="1" opacity=".6"/></svg><svg class="lan" viewBox="0 0 84 130" aria-hidden="true"><rect x="36" y="0" width="12" height="14" fill="#1c1210"/><rect x="18" y="12" width="48" height="9" rx="2" fill="#1c1210"/><path d="M14 22Q42 12 70 22Q82 66 70 108Q42 118 14 108Q2 66 14 22Z" fill="#d42a1e"/><path d="M14 22Q42 12 70 22M12 40Q42 30 72 40M10 66Q42 56 74 66M12 92Q42 82 72 92M14 108Q42 98 70 108" stroke="#7a1512" stroke-width="1.3" fill="none"/><rect x="18" y="104" width="48" height="12" rx="2" fill="#1c1210"/><rect x="38" y="116" width="8" height="14" fill="#c9a227"/><text x="42" y="46" text-anchor="middle" font-size="20" font-weight="700" fill="#1c1210" font-family="serif">雷</text><text x="42" y="74" text-anchor="middle" font-size="20" font-weight="700" fill="#1c1210" font-family="serif">門</text></svg></div><main id="app"><p class="mute" style="text-align:center">Loading…</p></main>
-<noscript><p style="text-align:center;color:#fff;position:relative">This game needs JavaScript turned on.</p></noscript>
-<script>window.addEventListener("error",function(e){var a=document.getElementById("app");if(a&&!a.getAttribute("data-ok"))a.innerHTML='<div class="card"><b>The game could not start.</b><p class="mute">'+String(e.message)+'</p><p class="mute">Try reloading, or open the downloaded game file in a normal browser tab.</p></div>'})</script>
-<!-- Load order matters: these are plain scripts sharing one global scope. -->
-<script src="js/art.js"></script>
-<script src="js/render/pack.js"></script>
-<script src="js/core/util.js"></script>
-<script src="js/render/paint.js"></script>
-<script src="js/render/sprites.js"></script>
-<script src="js/render/fx.js"></script>
-<script src="js/data/cosmetics.js"></script>
-<script src="js/data/gear.js"></script>
-<script src="js/data/boons.js"></script>
-<script src="js/data/enemies.js"></script>
-<script src="js/data/fighters.js"></script>
-<script src="js/data/progression.js"></script>
-<script src="js/state.js"></script>
-<script src="js/systems/stats.js"></script>
-<script src="js/systems/enemies.js"></script>
-<script src="js/ui/customize.js"></script>
-<script src="js/systems/chests.js"></script>
-<script src="js/systems/boons.js"></script>
-<script src="js/ui/shell.js"></script>
-<script src="js/systems/events.js"></script>
-<script src="js/systems/legendary-start.js"></script>
-<script src="js/systems/gear.js"></script>
-<script src="js/systems/forge.js"></script>
-<script src="js/systems/road.js"></script>
-<script src="js/systems/retainers.js"></script>
-<script src="js/ui/tabs.js"></script>
-<script src="js/systems/dialogue.js"></script>
-<script src="js/systems/combat.js"></script>
-<script src="js/systems/run.js"></script>
-<script src="js/main.js"></script>
+<body style="background:#1c1210;color:#f3e6c8;font-family:Georgia,serif;text-align:center;padding-top:20vh">
+<p>Opening Samurai Rank… <a href="godot/" style="color:#e9c46a">Tap here</a> if it doesn't start.</p>
 </body>
 </html>

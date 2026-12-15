@@ -116,12 +116,12 @@ func gold_mult() -> float:
 	var c: Dictionary = D.CL[S["cls"]]
 	return (c["gold"] + c.get("gpl", 0.0) * (S["lvl"] - 1)) * (1 + 0.1 * pk("fortune") + 0.1 * lg("gold") + 0.25 * pk("windfall")) * (1 + ab_s("gold"))
 
-func dmul(n: int) -> int:
+func dmul(n: int) -> float:
 	var k := 0
 	for m in D.MS:
 		if n >= m:
 			k += 1
-	return int(pow(2, k))
+	return pow(1.5, k)
 
 func gps() -> float:
 	var t := 0.0
@@ -138,7 +138,7 @@ func tap_gold() -> float:
 	return tap_at(int(S["tl"]))
 
 func dcost(i: int) -> int:
-	return roundi(D.DB[i][1] * pow(1.15, int(S["dj"][i])))
+	return roundi(D.DB[i][1] * pow(1.18, int(S["dj"][i])))
 
 func tcost() -> int:
 	return roundi(30 * pow(1.5, int(S["tl"])))
@@ -254,10 +254,16 @@ func ab_n(s: String, r: int) -> int:
 		return 0
 	return 2 if r >= 4 else (1 if r >= 2 else 0)
 
+## Wraps a game word so it can be tapped (or hovered) for its description in D.WD.
+func kw(k: String, shown := "") -> String:
+	var t: String = shown if shown != "" else str(D.WD[k][0])
+	var h := str(D.WD[k][1]).replace("]", ")").replace("[", "(").replace("\"", "").replace("'", "’")
+	return "[url=w:%s][hint=\"%s\"]%s[/hint][/url]" % [k, h, t]
+
 func ab_txt(it: Dictionary) -> String:
 	var a := []
 	for k in it.get("ab", []):
-		a.append("%s %d%%" % [D.AB_NAMES[k], roundi(ab_v(it, k) * 100)])
+		a.append("%s %d%%" % [kw(k), roundi(ab_v(it, k) * 100)])
 	return ", ".join(a)
 
 func sell_v(it: Dictionary) -> int:
@@ -277,12 +283,12 @@ func it_text(it: Dictionary, cmp := false) -> String:
 		return "%s [b]%d[/b]%s" % [lab, a, (" (" + dv(a, b) + ")") if cmp else ""]
 	var t := ""
 	if it["s"] == "w":
-		t = c.call("v", "Attack")
+		t = c.call("v", kw("atk"))
 	elif it["s"] != "o":
-		t = c.call("d", "Defense") + " · " + c.call("h", "Health")
+		t = c.call("d", kw("def")) + " · " + c.call("h", kw("hp"))
 	var ab := ab_txt(it)
-	var nm: String = it["n"] + ((" +%d" % int(it["f"])) if int(it.get("f", 0)) > 0 else "")
-	var out := "[b]%s[/b] %s" % [col(nm, D.RC[it["r"]]), col("%s · %s · roll %d%% · lvl %d" % [D.SN[it["s"]], D.RN[it["r"]], it["q"], it["l"]], "#6b5f50")]
+	var nm: String = col(it["n"], D.RC[it["r"]]) + ((" " + col(kw("forge", "+%d" % int(it["f"])), D.RC[it["r"]])) if int(it.get("f", 0)) > 0 else "")
+	var out := "[b]%s[/b] %s" % [nm, col("%s · %s · %s · %s" % [D.SN[it["s"]], kw("r%d" % int(it["r"]), D.RN[it["r"]]), kw("roll", "roll %d%%" % it["q"]), kw("lvl", "lvl %d" % it["l"])], "#6b5f50")]
 	if t != "": out += "\n" + t
 	if ab != "": out += "\n" + ab
 	if cmp and not (cur is Dictionary): out += "\n" + col("Fills an empty slot", "#3a8f5e")
@@ -299,7 +305,45 @@ func reel_txt(it: Dictionary) -> String:
 	return "+%d def, +%d hp" % [it["d"], it["h"]]
 
 func ipw(it: Dictionary) -> float:
-	return fst(it, "v") * 3 + fst(it, "d") * 3 + fst(it, "h") / 2.0 + it.get("ab", []).size() * 20 + int(it.get("f", 0)) * 5
+	var ab := 0.0
+	for k in it.get("ab", []):
+		ab += 20 + ab_v(it, k) * 100
+	return fst(it, "v") * 3 + fst(it, "d") * 3 + fst(it, "h") / 2.0 + ab + int(it.get("f", 0)) * 5
+
+## Wears the strongest item for each slot from the bag. Returns how many slots changed.
+func equip_best() -> int:
+	var n := [0]
+	keep_hp(func():
+		for s in D.SLOTS:
+			var cur = S.get(s)
+			var best = cur
+			for it in S["inv"]:
+				if it["s"] == s and (not (best is Dictionary) or ipw(it) > ipw(best)):
+					best = it
+			if best is Dictionary and best != cur:
+				var bid = best["id"]
+				S["inv"] = S["inv"].filter(func(i): return i["id"] != bid)
+				if cur is Dictionary:
+					S["inv"].append(cur)
+				S[s] = best
+				n[0] += 1)
+	return n[0]
+
+## Sells every bag item weaker than what you wear in its slot. Returns [count, gold].
+func sell_weaker() -> Array:
+	var keep := []
+	var n := 0
+	var g := 0
+	for it in S["inv"]:
+		var cur = S.get(it["s"])
+		if cur is Dictionary and ipw(it) <= ipw(cur):
+			n += 1
+			g += sell_v(it)
+		else:
+			keep.append(it)
+	S["inv"] = keep
+	S["gold"] += g
+	return [n, g]
 
 # ---------- forge and reforging ----------
 func asc_p() -> float:
@@ -592,7 +636,7 @@ func add_xp(x: int) -> String:
 		S["lvl"] += 1
 		S["pend"] += 1
 		up = true
-		m += "\n[b]Level %d.[/b] You are now %s. You earned a boon.%s" % [S["lvl"], rk(), ul_msg(S["lvl"])]
+		m += "\n[b]Level %d.[/b] You are now %s. The gods grant you a kago (加護), a blessing.%s" % [S["lvl"], rk(), ul_msg(S["lvl"])]
 	if up:
 		S["hp"] = stats()["hp"]
 	M["maxLvl"] = maxi(int(M.get("maxLvl", 1)), S["lvl"])
@@ -721,6 +765,7 @@ func lp_txt() -> String:
 
 func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = []) -> void:
 	M["lk"] = lk.duplicate()
+	M["me"] = {"name": name, "g": g, "cls": cls}
 	S = {"name": name, "g": g, "cls": cls, "lk": lk, "lvl": 1, "xp": 0, "gold": float(70 + 100 * lg("start")), "st": 1,
 		"w": {"id": "s1", "s": "w", "n": "Bamboo Sword", "r": 0, "v": 3, "ab": [], "l": 1, "q": 100},
 		"a": {"id": "s2", "s": "a", "n": "Cloth Robe", "r": 0, "d": 1, "h": 6, "ab": [], "l": 1, "q": 100},
@@ -757,7 +802,7 @@ func win_fight(me_hp: int, f: Dictionary, st: Dictionary) -> String:
 		S["lvl"] += 1
 		S["pend"] += 1
 		up = true
-		msg += "\n[b]Level %d.[/b] You are now %s. You earned a boon.%s" % [S["lvl"], rk(), ul_msg(S["lvl"])]
+		msg += "\n[b]Level %d.[/b] You are now %s. The gods grant you a kago (加護), a blessing.%s" % [S["lvl"], rk(), ul_msg(S["lvl"])]
 	if up:
 		S["hp"] = stats()["hp"]
 	M["maxLvl"] = maxi(int(M.get("maxLvl", 1)), S["lvl"])

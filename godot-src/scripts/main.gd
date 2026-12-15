@@ -217,8 +217,66 @@ func rt(parent: Control, t: String, sz := 0, center := false) -> RichTextLabel:
 		r.add_theme_font_size_override("normal_font_size", sz)
 		r.add_theme_font_size_override("bold_font_size", sz)
 	r.text = ("[center]%s[/center]" % t) if center else t
+	if "[url=w:" in t:
+		r.meta_clicked.connect(_word)
 	parent.add_child(r)
 	return r
+
+## Shows what a tapped game word means, in a small card over the screen. Tap anywhere to close.
+func _word(meta) -> void:
+	var k := str(meta)
+	if not k.begins_with("w:") or not D.WD.has(k.substr(2)):
+		return
+	var e: Array = D.WD[k.substr(2)]
+	var old := get_node_or_null("word")
+	if old:
+		old.free()
+	var shade := Control.new()
+	shade.name = "word"
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(shade)
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.1, 0.05, 0.04, 0.94)
+	sb.border_color = Color("#e9c46a")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(12)
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 12
+	box.add_theme_stylebox_override("panel", sb)
+	box.anchor_left = 0.5
+	box.anchor_right = 0.5
+	box.anchor_top = 1
+	box.anchor_bottom = 1
+	box.offset_left = -min(240.0, size.x * 0.45)
+	box.offset_right = min(240.0, size.x * 0.45)
+	box.offset_top = -30
+	box.offset_bottom = -30
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(box)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(v)
+	var a := Label.new()
+	a.text = str(e[0])
+	a.add_theme_font_override("font", UITheme.bold)
+	a.add_theme_font_size_override("font_size", 18)
+	a.add_theme_color_override("font_color", Color("#ffd166"))
+	var b := Label.new()
+	b.text = str(e[1])
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_color_override("font_color", Color("#fff7e6"))
+	for l in [a, b]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	var t0 := Time.get_ticks_msec()
+	shade.gui_input.connect(func(ev: InputEvent):
+		if Time.get_ticks_msec() - t0 > 200 and ((ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed)):
+			shade.queue_free())
 
 func mute(t: String) -> String:
 	return "[color=#6b5f50][font_size=%d]%s[/font_size][/color]" % [UITheme.MUTE_SIZE, t]
@@ -293,7 +351,7 @@ func ui(msg := "") -> void:
 	gold_rt = rt(top, "")
 	gold_rt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var tabs := hrow(app, 4)
-	for t in [["q", "Quest"], ["d", "Dojo"], ["s", "Shop"], ["g", "Gear"], ["h", "Hero"]]:
+	for t in [["q", "Quest"], ["d", "Dojo"], ["s", "Shop"], ["r", "Retainers"], ["g", "Gear"], ["h", "Hero"]]:
 		var key: String = t[0]
 		var b := btn(tabs, t[1], func(): tab = key; ui(); to_top(), "TabOn" if tab == key else "Tab")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -303,6 +361,7 @@ func ui(msg := "") -> void:
 		"q": tab_q()
 		"d": tab_d()
 		"s": tab_s()
+		"r": ret_card()
 		"g": tab_g()
 		"h": tab_h()
 	upd()
@@ -360,6 +419,10 @@ func tab_q() -> void:
 		lbl(oc, "No choosing this time. They strike first, but the reward is half again as big.", "Mute")
 	else:
 		lbl(oc, "Boss duel" if S["st"] % D.BE == 0 else "Choose your opponent", "H2")
+	if R.size() > 1:
+		rival_columns(oc, R)
+		road_row(oc, R, amb)
+		return
 	for i in R.size():
 		var f: Dictionary = R[i]
 		line(oc)
@@ -378,7 +441,7 @@ func tab_q() -> void:
 		bc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(bc)
 		btn(bc, "Defend yourself" if amb else "Fight", func(): fight(idx))
-		if not amb and not int(f.get("br", 0)):
+		if amb and not int(f.get("br", 0)):
 			var bco := G.bcost(f)
 			btn(bc, "Bribe · %s" % G.fmt(bco), func():
 				var m := G.bribe(idx)
@@ -386,11 +449,37 @@ func tab_q() -> void:
 					ui(m), "AltButton", S["gold"] < bco, bco)
 	road_row(oc, R, amb)
 
+## The rivals side by side, each with its details stacked underneath, so the choice fits one screen.
+func rival_columns(oc: VBoxContainer, R: Array) -> void:
+	line(oc)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	oc.add_child(row)
+	for i in R.size():
+		var f: Dictionary = R[i]
+		if i:
+			row.add_child(VSeparator.new())
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 2)
+		row.add_child(col)
+		centered(col, foe_fig(f, 72.0, false))
+		var elv := maxi(1, roundi(f["s"] * 1.1 * f["v"]))
+		var fname: String = D.FTR[f["fid"]]["n"] if D.FTR.has(str(f.get("fid", ""))) else D.CL[f["cls"]]["n"]
+		var t := "[center][b]%s[/b]\n%s\n[color=#8b2a24][b]Level %d[/b][/color][/center]\n%s" % [f["n"], mute(fname + " · " + f["tag"]), elv,
+			mute("Health %d\nPower %d\nReward %s gold\n%s XP%s" % [f["hp"], G.pw(f["hp"], f["atk"], f["def"]), G.fmt(G.rg(f)), G.fmt(G.rx(f)), ("\n" + G.tr_txt(f)) if f["tr"].size() else ""])]
+		var r := rt(col, t, 15)
+		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var idx: int = i
+		var b := btn(col, "Fight", func(): fight(idx))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
 ## Bribes, scouts and paying off an ambush.
 func road_row(oc: VBoxContainer, R: Array, amb: bool) -> void:
 	var S = G.S
 	var f: Dictionary = R[0]
 	if amb:
+		lbl(oc, "A bribe to one of the ambushers weakens their leader: they start with 30% less health.", "Mute")
 		line(oc)
 		var r := hrow(oc)
 		lbl(r, "Or pay them to let you pass. You skip the fight and get no reward.", "Mute")
@@ -400,7 +489,6 @@ func road_row(oc: VBoxContainer, R: Array, amb: bool) -> void:
 			if m != "":
 				ui(m), "AltButton", S["gold"] < pc, pc)
 		return
-	lbl(oc, "A bribe to a rival’s attendant weakens him before the duel: he starts with 30% less health.", "Mute")
 	if f["b"]:
 		return
 	line(oc)
@@ -517,7 +605,7 @@ func tab_d() -> void:
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
 	tb.button_up.connect(func(): tb.scale = Vector2.ONE)
 	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
-	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind doubles its income at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).", "Mute", true)
+	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind earns 1.5 times as much at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).", "Mute", true)
 	var u := card()
 	lbl(u, "Dojo upgrades", "H2")
 	var r := hrow(u)
@@ -530,7 +618,7 @@ func tab_d() -> void:
 	for i in D.DB.size():
 		var b: Array = D.DB[i]
 		var n := int(S["dj"][i])
-		var x := G.dmul(n)
+		var x: float = G.dmul(n)
 		var nm = null
 		for m in D.MS:
 			if m > n:
@@ -538,7 +626,7 @@ func tab_d() -> void:
 				break
 		line(u)
 		var rw := hrow(u)
-		rt(rw, "%s %s\n%s" % [b[0], mute("×%d%s" % [n, (" · ×%d bonus" % x) if x > 1 else ""]), mute("%s gold/s each%s" % [G.f1(b[2] * x), (" · income doubles at %d" % nm) if nm != null else ""])])
+		rt(rw, "%s %s\n%s" % [b[0], mute("×%d%s" % [n, (" · ×%s bonus" % G.f2(x)) if x > 1 else ""]), mute("%s gold/s each%s" % [G.f2(b[2] * x), (" · income ×1.5 at %d" % nm) if nm != null else ""])])
 		var idx: int = i
 		btn(rw, "%s gold" % G.fmt(G.dcost(i)), func():
 			if S["gold"] >= G.dcost(idx):
@@ -575,11 +663,9 @@ func tab_s() -> void:
 		S["gold"] -= hc
 		S["hp"] = st["hp"]
 		ui("You are fully healed."), "", S["gold"] < hc or S["hp"] >= st["hp"])
-	ret_card()
-	temple_card()
 	var cc := card()
 	lbl(cc, "Treasure chests", "H2")
-	lbl(cc, "Each chest holds 4 randomly rolled items: a weapon or armour, a helmet or charm, and two of any kind. Tap Odds to see what a chest can hold. Prices rise as you progress.", "Mute")
+	lbl(cc, "Each chest holds 4 randomly rolled items: a weapon or armour, a helmet or charm, and two of any kind. Tap Odds to see what a chest can hold. Prices rise as you progress. Buy 5, 10 or 25 at once to see the best 5 items.", "Mute")
 	for i in D.CH.size():
 		line(cc)
 		var rw := hrow(cc)
@@ -587,9 +673,12 @@ func tab_s() -> void:
 		var tip := rt(cc, tip_text(D.CH[i]), 16)
 		tip.visible = false
 		btn(rw, "Odds", func(): tip.visible = not tip.visible, "AltButton")
-		var idx: int = i
 		var lk := G.lockd(i)
-		btn(rw, ("Unlocks at stage %d" % D.CH[i]["u"]) if lk else ("%s gold" % G.fmt(G.cprice(i))), func(): buy(idx), "", S["gold"] < G.cprice(i) or lk, 1 << 60 if lk else G.cprice(i))
+		if lk:
+			btn(rw, "Unlocks at stage %d" % D.CH[i]["u"], func(): pass, "", true, 1 << 60)
+		else:
+			buy_row(cc, i)
+	temple_card()
 
 func item_box(parent: Control, it: Dictionary, cmp := false, empty := "") -> HBoxContainer:
 	var s := StyleBoxFlat.new()
@@ -646,8 +735,15 @@ func tab_g() -> void:
 			return x["r"] > y["r"]
 		return G.ipw(x) > G.ipw(y))
 	var ic := card()
-	var hr := hrow(ic)
-	lbl(hr, "Inventory (%d)" % S["inv"].size(), "H2")
+	lbl(ic, "Inventory (%d)" % S["inv"].size(), "H2")
+	lbl(ic, "Tap an underlined word to see what it does.", "Mute")
+	var hr := flow(ic)
+	btn(hr, "Equip best", func():
+		var n := G.equip_best()
+		ui(("Equipped your best gear in %d slot%s." % [n, "" if n == 1 else "s"]) if n else "You already wear your best gear."))
+	btn(hr, "Sell weaker", func():
+		var r := G.sell_weaker()
+		ui(("Sold %d weaker item%s for %s gold." % [r[0], "" if r[0] == 1 else "s", G.fmt(r[1])]) if r[0] else "Nothing weaker than what you wear."), "AltButton")
 	btn(hr, "Sell Common & Uncommon", func():
 		var lo: Array = S["inv"].filter(func(i): return i["r"] <= 1)
 		for it in lo:
@@ -757,9 +853,9 @@ func perk_cards() -> void:
 		if G.pk(k):
 			own = true
 	var c := card()
-	lbl(c, "Boons", "H2")
+	lbl(c, "Kago (加護)", "H2")
 	if not own:
-		lbl(c, "Level up to receive boons from the gods.", "Mute")
+		lbl(c, "Level up to receive kago, blessings from the gods.", "Mute")
 	else:
 		for g in D.GOD:
 			var ks := D.PK.keys().filter(func(k): return D.PK[k]["g"] == g)
@@ -771,11 +867,11 @@ func perk_cards() -> void:
 				t += "\n" + mute("%s%s%s — %s" % ["● " if r else "○ ", D.PK[k]["n"], (" " + D.RO[r] + ((" / " + D.RO[D.PK[k]["m"]]) if D.PK[k]["m"] > 1 else "")) if r else "", D.PK[k]["d"]])
 			rt(c, t)
 	var lc := card()
-	lbl(lc, "Legendary boons", "H2")
-	lbl(lc, "Take both boons a legendary needs and it can appear in your boon choices.", "Mute")
+	lbl(lc, "Legendary kago", "H2")
+	lbl(lc, "Take both kago a legendary needs and it can appear in your kago choices.", "Mute")
 	for k in D.LEGD:
 		var L: Dictionary = D.LEGD[k]
-		var st := "Owned" if G.pk(k) else ("Ready: can appear in your next boon choice" if L["req"].all(func(r): return G.pk(r) > 0) else "Locked")
+		var st := "Owned" if G.pk(k) else ("Ready: can appear in your next kago choice" if L["req"].all(func(r): return G.pk(r) > 0) else "Locked")
 		var needs := []
 		for r in L["req"]:
 			needs.append(("✓ " if G.pk(r) else "✗ ") + D.PK[r]["n"])
@@ -794,8 +890,8 @@ func perk_pick(msg: String) -> void:
 		ui(msg)
 		return
 	clear(true)
-	lbl(app, "Choose a boon", "H1")
-	lbl(app, "Level %d reward · %d pick%s left. Boons last for this run. Gods you already follow offer boons more often, and the right pairs unlock legendary boons." % [S["lvl"], S["pend"], "s" if S["pend"] > 1 else ""], "Mute")
+	lbl(app, "Choose a kago", "H1")
+	lbl(app, "Level %d reward · %d pick%s left. Kago are blessings from the gods that last for this run. Gods you already follow offer theirs more often, and the right pairs unlock legendary kago." % [S["lvl"], S["pend"], "s" if S["pend"] > 1 else ""], "Mute")
 	for k in av:
 		var is_l: bool = D.LEGD.has(k)
 		var Pd: Dictionary = D.LEGD[k] if is_l else D.PK[k]
@@ -827,7 +923,9 @@ func customize_screen() -> void:
 	lbl(app, "Customize", "H1")
 	var pv := shrine(G.S["lk"], G.S["cls"])
 	var c := card()
-	cust_ui(c, G.S["lk"], func(): G.save(), G.S["cls"], pv)
+	cust_ui(c, G.S["lk"], func():
+		G.M["lk"] = G.S["lk"].duplicate()
+		G.save(), G.S["cls"], pv)
 	var b := btn(app, "Done", func(): ui(); to_top())
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
@@ -966,20 +1064,30 @@ func hall(msg := "") -> void:
 
 func create_screen() -> void:
 	clear(true)
-	var g := ["Woman"]
-	var cls := ["ronin"]
+	# The last samurai you played is remembered, so a new run or ascension starts with the same character.
+	var me: Dictionary = G.M.get("me") if G.M.get("me") is Dictionary else {}
+	if me.is_empty() and G.S is Dictionary and G.S.has("cls"):
+		me = {"name": G.S.get("name", ""), "g": G.S.get("g", "Woman"), "cls": G.S["cls"]}
+	var g := [str(me.get("g", "Woman"))]
+	var cls := [str(me.get("cls", "ronin"))]
+	if not D.CL.has(cls[0]):
+		cls[0] = "ronin"
 	var lk: Dictionary = {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}
 	if G.M.get("lk") is Dictionary:
 		for k in G.M["lk"]:
 			lk[k] = G.M["lk"][k]
-	lk["h"] = 0
-	lbl(app, "Create your samurai", "H1", true)
+	if me.is_empty():
+		lk["h"] = 0
+	lbl(app, "Your samurai" if not me.is_empty() else "Create your samurai", "H1", true)
+	if not me.is_empty():
+		lbl(app, "Your last samurai is ready. Change anything you like.", "Mute", true)
 	var pv := shrine(lk, cls[0])
 	var nc := card()
 	lbl(nc, "Name", "H2")
 	var nm := LineEdit.new()
 	nm.max_length = 14
 	nm.placeholder_text = "Your name"
+	nm.text = str(me.get("name", "")) if str(me.get("name", "")) != "Nameless" else ""
 	nc.add_child(nm)
 	var gc := card()
 	lbl(gc, "Gender", "H2")
@@ -1002,7 +1110,7 @@ func create_screen() -> void:
 			lk["x"] = 1 if val == "Woman" else 0
 			for x in gbtns:
 				x.theme_type_variation = "AltOn" if x.text == val else "AltButton"
-			refresh_cu.call(), "AltOn" if v == "Woman" else "AltButton")
+			refresh_cu.call(), "AltOn" if v == g[0] else "AltButton")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gbtns.append(b)
 	var cbtns := []
@@ -1013,7 +1121,7 @@ func create_screen() -> void:
 			lk["h"] = {"ronin": 0, "bushi": 1, "merchant": 3}[key]
 			for x in cbtns:
 				x.theme_type_variation = "AltOn" if x.get_meta("k") == key else "AltButton"
-			refresh_cu.call(), "AltOn" if k == "ronin" else "AltButton")
+			refresh_cu.call(), "AltOn" if k == cls[0] else "AltButton")
 		b.set_meta("k", key)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1030,9 +1138,9 @@ func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Arra
 	clear(not keep)
 	var n := sel.size()
 	hero_title(app, "伝説", "Choose your legend")
-	lbl(app, "Start this run with up to %d legendary boons, plus the two boons each one is built on. Every legendary you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
+	lbl(app, "Start this run with up to %d legendary kago, plus the two kago each one is built on. Every legendary you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
 	var sc := card()
-	rt(sc, "[b]%s[/b]" % (("%d legendary boon%s · foes +%d%% health and attack" % [n, "s" if n > 1 else "", roundi(G.LPS * n * 100)]) if n else "No legendary boons · foes at normal strength"), 0, true)
+	rt(sc, "[b]%s[/b]" % (("%d legendary kago · foes +%d%% health and attack" % [n, roundi(G.LPS * n * 100)]) if n else "No legendary kago · foes at normal strength"), 0, true)
 	for k in D.LEGD:
 		var L: Dictionary = D.LEGD[k]
 		var on: bool = sel.has(k)
@@ -1062,15 +1170,30 @@ func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Arra
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 # ---------------- chests ----------------
-func buy(ci: int) -> void:
+func buy(ci: int, n := 1) -> void:
 	var S = G.S
-	var p := G.cprice(ci)
+	var p := G.cprice(ci) * n
 	if S["gold"] < p or G.lockd(ci):
 		return
 	S["gold"] -= p
-	var got := G.roll_chest(ci)
+	var got := []
+	for i in n:
+		got.append_array(G.roll_chest(ci))
 	G.save()
-	open_chest(ci, got, func(): ui())
+	open_chest(ci, got, func(): ui(), n)
+
+## Buttons to buy 1, 5, 10 or 25 of a chest. Several cost the same per chest as one.
+func buy_row(parent: Control, ci: int, alt := false) -> void:
+	var S = G.S
+	var lk := G.lockd(ci)
+	var fl := flow(parent)
+	for n in [1, 5, 10, 25]:
+		var cnt: int = n
+		var p := G.cprice(ci) * cnt
+		var t := ("%s gold" % G.fmt(p)) if cnt == 1 else ("×%d · %s" % [cnt, G.fmt(p)])
+		var b := btn(fl, t, func(): buy(ci, cnt), "AltButton" if (alt or cnt > 1) else "", S["gold"] < p or lk, p)
+		if alt:
+			b.add_theme_color_override("font_color", Color("#f3e6c8"))
 
 var chest_tapped := false
 var _qk := 1.0
@@ -1081,166 +1204,208 @@ func _sl(ms: float) -> void:
 		await get_tree().create_timer(0.04).timeout
 		t += 40.0
 
-func open_chest(ci: int, got: Array, done: Callable) -> void:
+## Sorts rolled items best first: rarity, then strength.
+func _best_first(got: Array) -> Array:
+	var o := got.duplicate()
+	o.sort_custom(func(x, y):
+		if x["r"] != y["r"]:
+			return x["r"] > y["r"]
+		return G.ipw(x["it"]) > G.ipw(y["it"]))
+	return o
+
+func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	var c: Dictionary = D.CH[ci]
 	var best := 0
 	for g in got:
 		best = maxi(best, g["r"])
 	var colr := hex(D.RC[best])
+	var show: Array = got if n == 1 else _best_first(got).slice(0, 5)
 	_qk = 1.0
 	chest_tapped = false
 	clear(true)
-	lbl(app, c["n"], "H1")
-	var box_style := UITheme.card_style(Color("#2a0f0c"), UITheme.RIM)
+	lbl(app, c["n"] if n == 1 else "%d × %s" % [n, c["n"]], "H1")
+	var box_style := UITheme.card_style(Color("#1d0b09"), UITheme.RIM)
 	var v := card(null, box_style)
 	var stg := Control.new()
-	stg.custom_minimum_size = Vector2(0, 240)
+	stg.custom_minimum_size = Vector2(0, 230)
 	stg.clip_contents = true
+	stg.mouse_filter = Control.MOUSE_FILTER_STOP
+	stg.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	v.add_child(stg)
 	var aura := TextureRect.new()
 	aura.texture = FX.glow_texture(colr)
 	aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	aura.size = Vector2(260, 260)
-	aura.modulate.a = 0.0
+	aura.size = Vector2(280, 280)
+	aura.modulate.a = 0.25
 	aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stg.add_child(aura)
 	var rays := TextureRect.new()
 	rays.texture = load("res://art/rays.png")
 	rays.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rays.size = Vector2(440, 440)
-	rays.pivot_offset = Vector2(220, 220)
+	rays.size = Vector2(460, 460)
+	rays.pivot_offset = Vector2(230, 230)
 	rays.modulate = Color(colr, 0.0)
 	rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stg.add_child(rays)
 	var ch := FX.Chest.new()
 	ch.a = hex(D.CC[ci])
 	ch.d = hex(D.CD[ci])
-	ch.size = Vector2(150, 125)
-	ch.pivot_offset = Vector2(75, 70)
-	ch.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	ch.size = Vector2(190, 158)
+	ch.pivot_offset = Vector2(95, 120)
+	ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stg.add_child(ch)
 	var place := func():
 		var cx := stg.size.x / 2
-		ch.position = Vector2(cx - 75, 40)
-		aura.position = Vector2(cx - 130, 110 - 130)
-		rays.position = Vector2(cx - 220, 110 - 220)
+		ch.position = Vector2(cx - 95, 52)
+		aura.position = Vector2(cx - 140, 140 - 140)
+		rays.position = Vector2(cx - 230, 130 - 230)
 	stg.resized.connect(place)
 	place.call()
-	var stl := lbl(v, "Tap the chest to open it", "Mute", true)
+	var stl := lbl(v, "Tap the chest to open it" if n == 1 else "Tap to open all %d chests" % n, "Mute", true)
 	stl.add_theme_color_override("font_color", Color("#e8d6b0"))
-	var reels := GridContainer.new()
-	reels.columns = 2
-	reels.add_theme_constant_override("h_separation", 8)
-	reels.add_theme_constant_override("v_separation", 8)
-	v.add_child(reels)
+	# the slot machine: one reel per item, in a gold frame with a pay line
+	var frame := PanelContainer.new()
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = Color("#0e0605")
+	fs.border_color = Color("#c9a227")
+	fs.set_border_width_all(3)
+	fs.set_corner_radius_all(10)
+	fs.set_content_margin_all(6)
+	frame.add_theme_stylebox_override("panel", fs)
+	v.add_child(frame)
+	var reels := HBoxContainer.new()
+	reels.add_theme_constant_override("separation", 5)
+	frame.add_child(reels)
+	var pool := []
+	for x in D.POOL:
+		pool.append([x["n"], hex(D.RC[x["r"]])])
 	var rl := []
-	for i in got.size():
+	for i in show.size():
 		var s := StyleBoxFlat.new()
-		s.bg_color = UITheme.BG
-		s.border_color = UITheme.LINE
+		s.bg_color = Color("#f6ecd6")
+		s.border_color = Color("#3a2a20")
 		s.set_border_width_all(2)
-		s.set_corner_radius_all(8)
-		s.set_content_margin_all(4)
+		s.set_corner_radius_all(6)
+		s.set_content_margin_all(3)
 		var pnl := PanelContainer.new()
 		pnl.add_theme_stylebox_override("panel", s)
-		pnl.custom_minimum_size = Vector2(0, 86)
 		pnl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var t := Label.new()
-		t.text = "?"
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		t.add_theme_font_size_override("font_size", 14)
-		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		pnl.add_child(t)
+		pnl.custom_minimum_size = Vector2(0, 92)
+		var rv := FX.Reel.new()
+		rv.pool = pool
+		rv.fsz = 13 if show.size() <= 4 else 11
+		rv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pnl.add_child(rv)
 		reels.add_child(pnl)
-		rl.append({"p": pnl, "l": t, "s": s, "spin": true})
-	var res := HBoxContainer.new()
-	res.alignment = BoxContainer.ALIGNMENT_CENTER
-	res.add_theme_constant_override("separation", 8)
+		rl.append({"p": pnl, "rv": rv, "s": s})
+	var pay := ColorRect.new()
+	pay.color = Color(0.85, 0.15, 0.12, 0.35)
+	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pay.custom_minimum_size = Vector2(0, 2)
+	frame.add_child(pay)
+	pay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var res := HFlowContainer.new()
+	res.alignment = FlowContainer.ALIGNMENT_CENTER
+	res.add_theme_constant_override("h_separation", 8)
+	res.add_theme_constant_override("v_separation", 8)
 	v.add_child(res)
 	var sk := btn(res, "Skip", func(): _qk = 0.0, "AltButton")
 	sk.visible = false
 	sk.add_theme_color_override("font_color", Color("#f3e6c8"))
 	# waiting for the one tap
 	var pulse := ch.create_tween().set_loops()
-	pulse.tween_property(ch, "scale", Vector2(1.07, 1.07), 0.55).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(ch, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE)
-	ch.gui_input.connect(func(e):
+	pulse.tween_property(ch, "scale", Vector2(1.05, 1.05), 0.5).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(ch, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE)
+	stg.gui_input.connect(func(e):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			if chest_tapped:
+				_qk = 0.0
 			chest_tapped = true)
 	while not chest_tapped:
 		await get_tree().process_frame
 		if not is_instance_valid(ch):
 			return
 	pulse.kill()
-	ch.scale = Vector2(1.06, 1.06)
-	var aw := aura.create_tween()
-	aw.tween_property(aura, "modulate:a", 0.55, 0.8)
-	FX.burst(stg, colr, 7)
-	stl.text = "It bursts open!"
 	sk.visible = true
-	# shake, then open
-	var sh := ch.create_tween().set_loops()
-	sh.tween_property(ch, "rotation", deg_to_rad(-3), 0.06)
-	sh.tween_property(ch, "rotation", deg_to_rad(3), 0.06)
-	await _sl(500)
-	sh.kill()
+	stl.text = "Tap again to stop the reels"
+	# a quick rattle, then the lid flies open
+	var sh := ch.create_tween()
+	for i in 3:
+		sh.tween_property(ch, "rotation", deg_to_rad(-4), 0.04)
+		sh.tween_property(ch, "rotation", deg_to_rad(4), 0.04)
+	sh.tween_property(ch, "rotation", 0.0, 0.03)
+	await _sl(250)
+	if not is_instance_valid(ch):
+		return
 	ch.rotation = 0
 	ch.scale = Vector2.ONE
 	var lt := ch.create_tween()
-	lt.tween_method(ch.set_lid, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var rt2 := rays.create_tween()
-	rt2.tween_property(rays, "modulate:a", 0.8, 0.6)
+	lt.tween_method(ch.set_lid, 0.0, 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	lt.parallel().tween_method(ch.set_glow, 0.0, 1.0, 0.5)
+	aura.create_tween().tween_property(aura, "modulate:a", 0.6, 0.5)
+	rays.create_tween().tween_property(rays, "modulate:a", 0.8, 0.5)
 	var spin := rays.create_tween().set_loops()
 	spin.tween_property(rays, "rotation", TAU, 7.0).from(0.0)
-	FX.flash(v.get_parent(), Color(1, 1, 1, 0.95), 0.6)
-	FX.burst(stg, colr, 28)
+	FX.flash(v.get_parent(), Color(1, 1, 1, 0.9), 0.45)
+	FX.burst(stg, colr, 26)
 	if best >= 4:
 		FX.burst(stg, Color("#ffd166"), 24)
-	stl.text = "Spinning…"
-	var spinner := Timer.new()
-	spinner.wait_time = 0.07
-	spinner.autostart = true
-	v.add_child(spinner)
-	spinner.timeout.connect(func():
-		for r in rl:
-			if r["spin"]:
-				var x = G.pick(D.POOL)
-				r["l"].text = x["n"]
-				r["l"].add_theme_color_override("font_color", hex(D.RC[x["r"]])))
+	for r in rl:
+		r["rv"].running = true
+	# reels stop one after another, left to right
 	for i in rl.size():
-		await _sl(600 + i * 600)
+		await _sl(380 if i == 0 else 260)
 		if not is_instance_valid(v):
 			return
-		var g: Dictionary = got[i]
+		var g: Dictionary = show[i]
 		var r: Dictionary = rl[i]
 		var it: Dictionary = g["it"]
 		var k := hex(D.RC[g["r"]])
-		r["spin"] = false
+		var txt := ("%s\n%s\n%s" % [it["n"], D.RN[g["r"]], G.reel_txt(it)]) if n == 1 else ("%s\n%s" % [it["n"], D.RN[g["r"]]])
+		if _qk <= 0.0:
+			r["rv"].stop_on(txt, k)
+			r["rv"].now()
+		else:
+			r["rv"].stop_on(txt, k)
+			await r["rv"].landed
+		if not is_instance_valid(v):
+			return
 		r["s"].border_color = k
-		r["s"].shadow_color = Color(k, 0.6)
-		r["s"].shadow_size = 9
-		r["l"].add_theme_color_override("font_color", k)
-		r["l"].text = "%s\n%s\n%s" % [it["n"], D.RN[g["r"]], G.reel_txt(it)]
+		r["s"].shadow_color = Color(k, 0.7)
+		r["s"].shadow_size = 8
 		var pn: Control = r["p"]
 		pn.pivot_offset = pn.size / 2
-		pn.scale = Vector2(0.8, 0.8)
 		var pt := pn.create_tween()
-		pt.tween_property(pn, "scale", Vector2(1.12, 1.12), 0.27)
-		pt.tween_property(pn, "scale", Vector2.ONE, 0.18)
-		FX.burst(pn, k, 10 + g["r"] * 5)
-		if g["r"] >= 4:
-			FX.flash(v.get_parent(), Color(1, 1, 1, 0.9), 0.6)
-	spinner.stop()
+		pt.tween_property(pn, "scale", Vector2(1.08, 1.08), 0.12)
+		pt.tween_property(pn, "scale", Vector2.ONE, 0.12)
+		FX.burst(pn, k, 8 + g["r"] * 5)
+		if g["r"] >= 4 and _qk > 0.0:
+			FX.flash(v.get_parent(), Color(1, 1, 1, 0.85), 0.4)
+	for r in rl:
+		r["rv"].now()
 	stl.text = "Legendary pull!" if best >= 4 else ("Rare find!" if best >= 2 else "Chest opened.")
-	sk.queue_free()
-	var cl := btn(res, "Collect", done)
+	if is_instance_valid(sk):
+		sk.queue_free()
+	if n > 1:
+		var sc := card()
+		lbl(sc, "Top %d of %d items" % [show.size(), got.size()], "H2")
+		var cnt := [0, 0, 0, 0, 0, 0]
+		for g in got:
+			cnt[g["r"]] += 1
+		var parts := []
+		for r in range(5, -1, -1):
+			if cnt[r]:
+				parts.append(G.col("%d %s" % [cnt[r], D.RN[r]], D.RC[r]))
+		rt(sc, "From %d chests: %s. Everything is in your Gear bag." % [n, ", ".join(parts)], 16)
+		for g in show:
+			item_box(sc, g["it"], true)
+	var again := card()
+	var cl := btn(again, "Collect", done)
 	cl.name = "collect"
-	var S = G.S
-	if S["gold"] >= G.cprice(ci) and not G.lockd(ci):
-		var ag := btn(res, "Open another · %s gold" % G.fmt(G.cprice(ci)), func(): buy(ci), "AltButton")
-		ag.add_theme_color_override("font_color", Color("#f3e6c8"))
+	cl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	if not G.lockd(ci) and G.S["gold"] >= G.cprice(ci):
+		lbl(again, "Open more %s" % c["n"], "Mute")
+		buy_row(again, ci)
 
 # ---------------- fights ----------------
 class StageBox extends Control:
@@ -1896,13 +2061,19 @@ func talk(stage: Control, f: Dictionary, lines: Array) -> void:
 		nm.add_theme_color_override("font_color", c)
 		sb.border_color = c if me else Color("#e9c46a")
 		tx.text = t
-		tapped[0] = false
-		var dur := (1600.0 + 45.0 * t.length()) / maxf(1.0, spd * 0.75) / 1000.0
+		# Boss lines wait for a tap, whatever the battle speed or autoplay.
+		# A short guard stops one tap from skipping two lines.
 		var t0 := Time.get_ticks_msec()
-		while not tapped[0] and (Time.get_ticks_msec() - t0) / 1000.0 < dur:
+		tapped[0] = false
+		while true:
 			await get_tree().process_frame
 			if not is_instance_valid(box):
 				return
+			var age := Time.get_ticks_msec() - t0
+			if age < 350:
+				tapped[0] = false
+			elif tapped[0] or (_test != null and age > 1300):
+				break
 	if stage.gui_input.is_connected(on_tap):
 		stage.gui_input.disconnect(on_tap)
 	box.queue_free()
