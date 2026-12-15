@@ -87,6 +87,9 @@ svg{display:block;width:100%;height:auto}
 .rays.on{opacity:.8;animation:spin 7s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.rays.on,.slashfx,.quake,.stage .fighter{animation:none!important;transition:none!important}}
 
+.evk{font:700 44px/1 "Shippori Mincho",serif;color:var(--btn);float:right;margin:0 0 6px 10px;opacity:.85}
+.evc p{margin:6px 0 10px}.evo{display:flex;flex-wrap:wrap;gap:8px;clear:both}
+
 </style>
 </head>
 <body>
@@ -257,7 +260,7 @@ const lg=k=>M.leg[k]||0,pk=k=>(S&&S.pk&&S.pk[k])||0,pw=(h,a,d)=>Math.round(h/2+a
 const arOf=()=>Math.min(3,Math.floor(S.a.r/1.5)),wrOf=()=>Math.min(3,Math.floor(S.w.r/1.5)),pl=b=>samurai(S.lk,S.cls,wrOf(),b),fr=f=>Math.min(3,Math.floor(f.s/8));
 const goldMult=()=>{const c=CL[S.cls];return(c.gold+(c.gpl||0)*(S.lvl-1))*(1+.1*pk('fortune')+.1*lg('gold')+.25*pk('windfall'))};
 const gps=()=>DB.reduce((t,b,i)=>{const n=S.dj[i]||0;return t+b[2]*n*dmul(n)},0)*(CL[S.cls].idle||1)*(1+.1*lg('idle')+.15*pk('dojo')+.5*pk('garrison'));
-const tapGold=()=>(.15+.5*S.tl)*Math.pow(2,Math.floor(S.tl/5))*goldMult(),dcost=i=>Math.round(DB[i][1]*Math.pow(1.15,S.dj[i]||0)),tcost=()=>Math.round(30*Math.pow(1.5,S.tl));
+const tapGold=()=>(.1+.5*S.tl)*Math.pow(2,Math.floor(S.tl/5))*goldMult(),dcost=i=>Math.round(DB[i][1]*Math.pow(1.15,S.dj[i]||0)),tcost=()=>Math.round(30*Math.pow(1.5,S.tl));
 const lockd=i=>S.st<CH[i].u,cprice=i=>Math.round(CH[i].p*(1+.1*S.st)*(S.asc>=6?1.25:1)),hcost=()=>Math.round((10+5.7*S.st)*1.2);
 const rg=f=>Math.round((11+4*f.z)*f.rm*goldMult()),rx=f=>Math.round((12+5*f.z)*f.rm*(1+.2*pk('scholar')));
 function stats(){const c=CL[S.cls],L=S.lvl-1;let hp=60+10*L+c.ph*L+S.a.h,atk=6+1.6*L+c.pa*L+S.w.v,def=2+.7*L+S.a.d;
@@ -320,9 +323,50 @@ function ui(msg){if(!S)return hall();if(S.pend>0)return perkPick(msg);const st=s
 const T=[['q','Quest'],['d','Dojo'],['s','Shop'],['g','Gear'],['h','Hero']],[h,b]=({q:tabQ,d:tabD,s:tabS,g:tabG,h:tabH})[tab]();
 $('#app').innerHTML=`<div class='card row'><b class='ttl'>Stage ${S.st} / ${NS}</b><span class='mute'>One life</span><span>Gold <b class='gd'>${fg(S.gold)}</b> <span class='mute'>+${f1(gps())}/s</span></span></div><div class='tabs'>${T.map(t=>`<button class='tb${tab===t[0]?' on':''}' data-t='${t[0]}'>${t[1]}</button>`).join('')}</div>${msg?`<div class='card' role='status'>${msg}</div>`:''}${h}`;
 $$('.tb').forEach(x=>x.onclick=()=>{tab=x.dataset.t;ui()});b();save()}
-function tabQ(){const st=stats(),R=S.riv||(S.riv=S.st%BE===0?[mk(S.st,1,1)]:[.9,1,1.15].map(v=>mk(S.st,0,v))),p=(S.asc>=4?.2:.3)+.2*pk('meditate');
-const elv=f=>Math.max(1,Math.round(f.s*1.1*f.v)),row=(f,i)=>`<div class='row' style='padding:8px 0;border-top:1px solid var(--line);align-items:flex-start'><span style='display:flex;gap:10px'><span style='width:${f.b?70:56}px;flex:none;transform:scaleX(-1)'>${samurai(f.lk,f.cls,fr(f),f.b?0:1,0,f.b?'boss':'foe')}</span><span><b>${f.n}</b> <span class='mute'>(${CL[f.cls].n}) · ${f.tag}</span><br><b style='color:#8b2a24'>${f.b?'BOSS · ':''}Level ${elv(f)}</b><br><span class='mute'>Health ${f.hp} · Power ${pw(f.hp,f.atk,f.def)}<br>Reward ${fmt(rg(f))} gold, ${fmt(rx(f))} XP<br>${trTxt(f)}</span></span></span><button class='fb' data-i='${i}'>Fight</button></div>`;
-return[`<div class='card'><div class='row' style='justify-content:flex-start;gap:14px;flex-wrap:nowrap'><div style='width:70px;flex:none'>${pl(1)}</div><div style='flex:1'><b class='ttl'>${S.name}</b> <span class='mute'>${CL[S.cls].n} · ${rk()} · Level ${S.lvl}</span><div class='bar' style='margin-top:6px'><i style='width:${S.hp/st.hp*100}%'></i></div><span class='mute'>Health ${S.hp} / ${st.hp}</span><div class='bar xp' style='margin-top:6px'><i style='width:${Math.min(100,S.xp/need()*100)}%'></i></div><span class='mute'>XP ${S.xp} / ${need()}</span></div></div><div class='row' style='margin-top:8px'><span class='mute'>One rest is allowed between battles.</span><button id='rs'${S.rest&&S.hp<st.hp?'':' disabled'}>Rest${S.rest?' (+'+Math.round(p*100)+'%)':' (used)'}</button></div></div><div class='card'><h2>${S.st%BE===0?'Boss duel':'Choose your opponent'}</h2>${R.map(row).join('')}</div>`,()=>{$$('.fb').forEach(x=>x.onclick=()=>fight(+x.dataset.i));$('#rs').onclick=()=>{const m=st.hp;S.hp=Math.min(m,S.hp+Math.ceil(m*p));S.rest=0;ui('You rest and recover some health.')}}]}
+// ---- Ambushes and road events (added) ----
+const evG=()=>Math.round((11+5.7*S.st)*goldMult()),evX=()=>Math.round((12+7*S.st)*(1+.2*pk('scholar')));
+function addXP(x){S.xp+=x;let m=` You gain ${fmt(x)} XP.`,up=0;while(S.lvl<30&&S.xp>=need()){S.xp-=need();S.lvl++;S.pend++;up=1;m+=`<br><b>Level ${S.lvl}.</b> You are now ${rk()}. You earned a boon.${ulMsg(S.lvl)}`}
+if(up)S.hp=stats().hp;M.maxLvl=Math.max(M.maxLvl||1,S.lvl);return m}
+const hl=h=>h>0?` You recover ${h} health.`:' You were already at full health.';
+const evHeal=p=>{const m=stats().hp,b=S.hp;S.hp=Math.min(m,S.hp+Math.ceil(m*p));return S.hp-b},evHurt=p=>{const b=S.hp;S.hp=Math.max(1,S.hp-Math.ceil(stats().hp*p));return b-S.hp};
+const EV={
+monk:{k:'僧',t:'A wandering monk',d:'A komusō, his face hidden under a woven basket hat, plays his shakuhachi flute by the road and holds out a begging bowl.',
+ o:[['Give alms',()=>Math.ceil(evG()/2),()=>{const h=evHeal(1);return`You drop coins in the monk's bowl. The song settles over you like warm rain, and your spirit eases.`+hl(h)}],
+    ['Walk past',0,()=>'The flute follows you down the road, then fades.']]},
+onsen:{k:'湯',t:'A hidden hot spring',d:'Steam curls up from an onsen tucked among mountain rocks. Snow monkeys watch you from the far side.',
+ o:[['Bathe',0,()=>`You soak in the steaming water.`+hl(evHeal(.4))],
+    ['Train on the trail',0,()=>'You run the mountain path instead of resting.'+addXP(evX())]]},
+dice:{k:'賽',t:'Chō or han',d:'In a smoky roadside hut, gamblers shake two dice under a bamboo cup. "Even or odd, samurai? Double or nothing."',
+ o:[['Bet on chō (even)',()=>evG(),g=>chohan(0,g)],['Bet on han (odd)',()=>evG(),g=>chohan(1,g)],['Leave the table',0,()=>'You leave them to their dice.']]},
+field:{k:'戦',t:'An old battlefield',d:'Torn banners and rusted armour lie in the tall grass where two clans once clashed.',
+ o:[['Search the fallen',0,()=>{if(Math.random()<.55){const r=Math.min(4,rnd(0,1)+Math.floor(S.st/12)),it=gen(r,pick(['w','a']),S.lvl);S.inv.push(it);return`Under a broken shield you find <b style='color:${RC[it.r]}'>${it.n}</b>. It is in your Gear.`}
+   return`A looter leaps from the grass. You drive him off but lose ${evHurt(.15)} health.`}],
+    ['Bow and pay respects',0,()=>'You bow to the fallen and walk on with a clear mind.'+addXP(evX())]]},
+smith:{k:'鍛',t:'The village swordsmith',d:'An old smith at a glowing forge offers to polish and sharpen your blade.',
+ o:[['Have it sharpened',()=>evG(),()=>{const b=S.w.v;S.w.v=Math.round(S.w.v*1.1)+1;return`Your ${S.w.n} gleams. Its attack rises from ${b} to ${S.w.v}.`}],
+    ['Decline',0,()=>'You thank him and keep walking.']]},
+kitsune:{k:'狐',t:'The white fox',d:'At a mossy Inari shrine, a white fox sits between the stone guardians and stares at you. Locals say it rewards the generous.',
+ o:[['Leave an offering',()=>Math.ceil(evG()/2),g=>{if(Math.random()<.6){const w=g*3;S.gold+=w;return`The fox bows its head. Later you find ${fmt(w)} gold in your pack that was not there before.`}return'The fox snatches the offering and vanishes into the cedars.'}],
+    ['Bow and leave',0,()=>'The fox watches you go.']]},
+tea:{k:'茶',t:'A tea house on the Tōkaidō',d:'The tea master invites you to kneel for a quiet ceremony while rain taps the paper screens.',
+ o:[['Share tea',()=>Math.ceil(evG()/4),()=>`The bitter matcha steadies you.`+hl(evHeal(.25))+addXP(Math.round(evX()/2))],
+    ['Listen to rumours',0,()=>'Travellers whisper about the warlords ahead. You learn their habits.'+addXP(evX())]]},
+ronin:{k:'浪',t:'A hungry ronin',d:'A thin masterless samurai blocks the bridge. "Pay the toll, or draw your sword."',
+ o:[['Pay him',()=>Math.ceil(evG()/2),()=>'He bows low and lets you pass.'],
+    ['Draw your sword',0,()=>{if(Math.random()<.7){const g=evG();S.gold+=g;return`A short, sharp duel. He yields and hands over his purse of ${fmt(g)} gold, but you lose ${evHurt(.1)} health.`}return`He is faster than he looks. You win the bridge but lose ${evHurt(.25)} health.`}]]}
+};
+function chohan(odd,g){const a=rnd(1,6),b=rnd(1,6),win=(a+b)%2===odd;if(win)S.gold+=g*2;return`The cup lifts: ${a} and ${b}, ${(a+b)%2?'han':'chō'}. ${win?'You win '+fmt(g*2)+' gold.':'You lose your bet.'}`}
+// Rolls what waits at a new stage: a boss, an ambush, or rivals to choose from (sometimes with an event first).
+function newRiv(){if(S.st%BE===0)return[mk(S.st,1,1)];const r=Math.random();
+if(S.st>1&&r<.2){const f=mk(S.st,0,pick([1,1,1.15]));f.amb=1;f.rm*=1.5;f.tag='Ambush';return[f]}
+if(S.st>1&&r<.32)S.ev=pick(Object.keys(EV));return[.9,1,1.15].map(v=>mk(S.st,0,v))}
+const AMB=['Bandits burst out of the bamboo!','Arrows hiss from the tree line, and a rider charges!','A blade flashes from the shadows of a shrine gate!','Someone leaps from the rooftops above the road!'];
+function evCard(){const E=EV[S.ev];if(!E){S.ev=0;return''}return`<div class='card evc'><div class='evk'>${E.k}</div><h2>${E.t}</h2><p>${E.d}</p><div class='evo'>${E.o.map((o,i)=>{const c=typeof o[1]==='function'?o[1]():0;return`<button class='${i?'alt ':''}evb' data-i='${i}'${c>S.gold?' disabled':''}>${o[0]}${c?' · '+fmt(c)+' gold':''}</button>`}).join('')}</div></div>`}
+function evPick(i){const E=EV[S.ev];if(!E)return;const o=E.o[i],c=typeof o[1]==='function'?o[1]():0;if(c>S.gold)return;S.gold-=c;S.ev=0;const m=o[2](c);save();ui(`<b>${E.t}.</b> `+m)}
+
+function tabQ(){const st=stats(),R=S.riv||(S.riv=newRiv()),p=(S.asc>=4?.2:.3)+.2*pk('meditate');
+const elv=f=>Math.max(1,Math.round(f.s*1.1*f.v)),row=(f,i)=>`<div class='row' style='padding:8px 0;border-top:1px solid var(--line);align-items:flex-start'><span style='display:flex;gap:10px'><span style='width:${f.b?70:56}px;flex:none;transform:scaleX(-1)'>${samurai(f.lk,f.cls,fr(f),f.b?0:1,0,f.b?'boss':'foe')}</span><span><b>${f.n}</b> <span class='mute'>(${CL[f.cls].n}) · ${f.tag}</span><br><b style='color:#8b2a24'>${f.b?'BOSS · ':''}Level ${elv(f)}</b><br><span class='mute'>Health ${f.hp} · Power ${pw(f.hp,f.atk,f.def)}<br>Reward ${fmt(rg(f))} gold, ${fmt(rx(f))} XP<br>${trTxt(f)}</span></span></span><button class='fb' data-i='${i}'>${f.amb?'Defend yourself':'Fight'}</button></div>`;
+return[`<div class='card'><div class='row' style='justify-content:flex-start;gap:14px;flex-wrap:nowrap'><div style='width:70px;flex:none'>${pl(1)}</div><div style='flex:1'><b class='ttl'>${S.name}</b> <span class='mute'>${CL[S.cls].n} · ${rk()} · Level ${S.lvl}</span><div class='bar' style='margin-top:6px'><i style='width:${S.hp/st.hp*100}%'></i></div><span class='mute'>Health ${S.hp} / ${st.hp}</span><div class='bar xp' style='margin-top:6px'><i style='width:${Math.min(100,S.xp/need()*100)}%'></i></div><span class='mute'>XP ${S.xp} / ${need()}</span></div></div><div class='row' style='margin-top:8px'><span class='mute'>One rest is allowed between battles.</span><button id='rs'${S.rest&&S.hp<st.hp&&!R[0].amb?'':' disabled'}>Rest${S.rest?' (+'+Math.round(p*100)+'%)':' (used)'}</button></div></div>${S.ev?evCard():`<div class='card'>${R[0].amb?`<div class='evk'>襲</div><h2>Ambush!</h2><p>${AMB[S.st%AMB.length]}</p><p class='mute'>No choosing this time. They strike first, but the reward is half again as big.</p>`:`<h2>${S.st%BE===0?'Boss duel':'Choose your opponent'}</h2>`}${R.map(row).join('')}</div>`}`,()=>{$$('.fb').forEach(x=>x.onclick=()=>fight(+x.dataset.i));$$('.evb').forEach(x=>x.onclick=()=>evPick(+x.dataset.i));$('#rs').onclick=()=>{const m=st.hp;S.hp=Math.min(m,S.hp+Math.ceil(m*p));S.rest=0;ui('You rest and recover some health.')}}]}
 function tabD(){const nx=n=>MS.find(m=>m>n),rows=DB.map((b,i)=>{const n=S.dj[i]||0,x=dmul(n),nm=nx(n);return`<div class='row' style='padding:6px 0;border-top:1px solid var(--line)'><span>${b[0]} <span class='mute'>×${n}${x>1?' · ×'+x+' bonus':''}</span><br><span class='mute'>${f1(b[2]*x)} gold/s each${nm?' · income doubles at '+nm:''}</span></span><button class='db' data-i='${i}' data-c='${dcost(i)}'${S.gold<dcost(i)?' disabled':''}>${fmt(dcost(i))} gold</button></div>`}).join('');
 return[`<div class='card' style='text-align:center'><button id='tap' class='big'>Train · +${f1(tapGold())} gold</button><p class='mute'>Training pays only a trickle. The real income comes from your students: each kind doubles its income at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).</p></div><div class='card'><h2>Dojo upgrades</h2><div class='row' style='padding:6px 0'><span>Sharper Focus <span class='mute'>lvl ${S.tl}</span><br><span class='mute'>+0.5 base gold per tap, and tap gold doubles every 5 levels</span></span><button id='tl' data-c='${tcost()}'${S.gold<tcost()?' disabled':''}>${fmt(tcost())} gold</button></div>${rows}<p class='mute'>Income: ${f1(gps())} gold per second.</p></div>`,()=>{$('#tap').onclick=()=>{S.gold+=tapGold();upd()};$('#tl').onclick=()=>{if(S.gold>=tcost()){S.gold-=tcost();S.tl++;ui()}};$$('.db').forEach(x=>x.onclick=()=>{const i=+x.dataset.i;if(S.gold>=dcost(i)){S.gold-=dcost(i);S.dj[i]=(S.dj[i]||0)+1;ui()}})}]}
 function tabS(){const st=stats(),hc=hcost();
@@ -337,7 +381,7 @@ return[`<div class='card' style='text-align:center'><div style='width:120px;marg
 $('#cz').onclick=()=>{$('#app').innerHTML=`<h1>Customize</h1><div class='card' id='cu'></div><button id='dn'>Done</button>`;custUI($('#cu'),S.lk,save,S.cls);$('#dn').onclick=()=>ui()};
 $('#rt').onclick=()=>{const b=$('#rt');if(b.dataset.c)endRun(false,'You retired from the path.');else{b.dataset.c=1;b.textContent='Tap again to end this run'}}}]}
 async function fight(i){if(busy)return;const f=JSON.parse(JSON.stringify(S.riv[i]));f.used=0;S.inf=f.n;save();busy=true;spd=M.spd||1;const st=stats(),me={hp:Math.max(1,S.hp),max:st.hp,rage:0},fo={hp:f.hp,max:f.hp},nap=ms=>sleep(ms/spd),tm=(1-.04*pk('scales'))*(pk('orochi')?.88:1);let turn=0;
-$('#app').innerHTML=`<div class='card row'><b class='ttl'>Stage ${S.st}${f.b?' · Boss':''}</b><button class='alt' id='sp'>Speed ×${spd}</button></div><div class='stage' id='stage' style="background-image:url(${ART['BG/battle']})"><div class='arena2'><div class='fighter' id='fm'><div class='fig2'><div>${samurai(S.lk,S.cls,wrOf(),0,arOf())}</div></div></div><div class='fighter' id='ff'><div class='fig2'><div style='transform:scaleX(-1)'>${samurai(f.lk,f.cls,fr(f),0,fr(f),f.b?'boss':'foe')}</div></div></div></div></div><div class='card'><div class='arena'><div><b>${S.name}</b><div class='mute' id='hm'>${me.hp} / ${me.max}</div><div class='bar'><i id='bm' style='width:${me.hp/me.max*100}%'></i></div></div><div><b>${f.n}</b><div class='mute' id='hf'>${fo.hp} / ${fo.max}</div><div class='bar foe'><i id='bf' style='width:100%'></i></div></div></div><p class='log' id='lg' aria-live='polite'>Steel is drawn.</p></div>`;
+$('#app').innerHTML=`<div class='card row'><b class='ttl'>Stage ${S.st}${f.b?' · Boss':f.amb?' · Ambush':''}</b><button class='alt' id='sp'>Speed ×${spd}</button></div><div class='stage' id='stage' style="background-image:url(${ART['BG/battle']})"><div class='arena2'><div class='fighter' id='fm'><div class='fig2'><div>${samurai(S.lk,S.cls,wrOf(),0,arOf())}</div></div></div><div class='fighter' id='ff'><div class='fig2'><div style='transform:scaleX(-1)'>${samurai(f.lk,f.cls,fr(f),0,fr(f),f.b?'boss':'foe')}</div></div></div></div></div><div class='card'><div class='arena'><div><b>${S.name}</b><div class='mute' id='hm'>${me.hp} / ${me.max}</div><div class='bar'><i id='bm' style='width:${me.hp/me.max*100}%'></i></div></div><div><b>${f.n}</b><div class='mute' id='hf'>${fo.hp} / ${fo.max}</div><div class='bar foe'><i id='bf' style='width:100%'></i></div></div></div><p class='log' id='lg' aria-live='polite'>${f.amb?'Ambush! '+f.n+' strikes first.':'Steel is drawn.'}</p></div>`;
 $('#sp').onclick=()=>{spd=spd>=3?1:spd+1;M.spd=spd;save();$('#sp').textContent='Speed ×'+spd};
 const note=t=>{$('#lg').textContent=t},bars=()=>{$('#bm').style.width=me.hp/me.max*100+'%';$('#bf').style.width=fo.hp/fo.max*100+'%';$('#hm').textContent=me.hp+' / '+me.max;$('#hf').textContent=fo.hp+' / '+fo.max};
 const hit=async isMe=>{const att=$(isMe?'#fm':'#ff'),el=$(isMe?'#ff':'#fm'),tgt=isMe?fo:me;let d,crit=false,tag='';
@@ -362,7 +406,7 @@ if(!isMe&&me.hp>0&&pk('kaeshi')&&Math.random()<.2*pk('kaeshi')+(pk('orochi')?.2:
 if(isMe&&st.leech)me.hp=Math.min(me.max,me.hp+Math.ceil(d*st.leech));
 el.classList.add('hit');fxSlash(el,isMe?['#cfd8e3','#8fd3ff','#9af0b4','#ffd166'][wrOf()]:'#ff5a4a',isMe?-28:208,crit);burst(el,crit?'#ffd166':isMe?'#ffffff':'#ff8a7a',crit?16:8);fxNum(el,(crit?'CRIT −':'−')+d,crit?'#ffd166':'#fff',crit);if(crit)fxShake($('#stage'));if(tag.includes('Lightning'))fxFlash($('#stage'),'rgba(255,250,170,.6)');
 bars();note((isMe?S.name:f.n)+' strikes for '+d+(crit?' — a critical hit!':'.')+tag);await nap(450);el.classList.remove('hit')};
-let guard=0;while(me.hp>0&&fo.hp>0&&guard++<300){await hit(turn%2===0);turn++}
+let guard=0;while(me.hp>0&&fo.hp>0&&guard++<300){await hit((turn+(f.amb?1:0))%2===0);turn++}
 await nap(300);if(me.hp>0){$('#ff').classList.add('down');fxSlash($('#ff'),'#fff',-28,1);$('#fm').classList.add('win');burst($('#fm'),'#ffd166',20)}else{$('#fm').classList.add('down');fxFlash($('#stage'),'rgba(120,0,0,.5)')}await sleep(RED?200:1200);busy=false;endFight(me.hp>0,me,f,st)}
 function endFight(won,me,f,st){S.rest=1;S.inf=0;
 if(!won){S.losses++;return endRun(false,'',f)}
