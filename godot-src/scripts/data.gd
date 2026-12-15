@@ -105,11 +105,11 @@ var ON := [
 var BRB := ["His second takes your silver and waters his sake.", "A servant loosens the lacing on his armour.", "His cook is paid to make the rice very heavy tonight.", "A pickpocket lifts his lucky charm."]
 
 var CH := [
-	{"n": "Bronze chest", "p": 70, "w": [60, 28, 9, 3, 0, 0], "u": 1},
-	{"n": "Silver chest", "p": 240, "w": [30, 38, 22, 9, 1, 0], "u": 1},
-	{"n": "Gold chest", "p": 800, "w": [10, 25, 35, 22, 7, 1], "u": 6},
-	{"n": "Jade chest", "p": 3200, "w": [0, 10, 30, 35, 20, 5], "u": 15},
-	{"n": "Dragon chest", "p": 12000, "w": [0, 0, 15, 35, 35, 15], "u": 24},
+	{"n": "Bronze chest", "k": "銅", "p": 70, "w": [60, 28, 9, 3, 0, 0], "u": 1},
+	{"n": "Silver chest", "k": "銀", "p": 240, "w": [30, 38, 22, 9, 1, 0], "u": 1},
+	{"n": "Gold chest", "k": "金", "p": 800, "w": [10, 25, 35, 22, 7, 1], "u": 6},
+	{"n": "Jade chest", "k": "翠", "p": 3200, "w": [0, 10, 30, 35, 20, 5], "u": 15},
+	{"n": "Dragon chest", "k": "龍", "p": 12000, "w": [0, 0, 15, 35, 35, 15], "u": 24},
 ]
 var CC := ["#b87333", "#b8c0cc", "#e0b84a", "#3fb58a", "#c0392b"]
 var CD := ["#7a4a22", "#7d8794", "#a8842a", "#26785a", "#7a1f1f"]

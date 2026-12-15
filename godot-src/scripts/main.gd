@@ -469,19 +469,13 @@ func tab_q() -> void:
 	S["ev"] = ""
 	var oc := card()
 	if amb:
-		var hh := hrow(oc)
-		var tv := VBoxContainer.new()
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hh.add_child(tv)
-		lbl(tv, "Ambush!", "H2")
-		lbl(tv, D.AMB[S["st"] % D.AMB.size()])
-		var kj := lbl(hh, "襲", "Kanji")
-		kj.add_theme_font_size_override("font_size", 48)
-		kj.size_flags_horizontal = Control.SIZE_SHRINK_END
-		kj.modulate.a = 0.85
+		sect(oc, "Ambush!", "襲", D.AMB[S["st"] % D.AMB.size()], "")
 		lbl(oc, "No choosing this time. They strike first, but the reward is half again as big.", "Mute")
 	else:
-		lbl(oc, "Boss duel" if S["st"] % D.BE == 0 else "Choose your opponent", "H2")
+		if S["st"] % D.BE == 0:
+			sect(oc, "Boss duel", "将", "A warlord bars the road. Win and the way ahead opens.")
+		else:
+			sect(oc, "Choose your opponent", "戦", "Stronger rivals pay more gold and XP.")
 	if R.size() > 1:
 		rival_columns(oc, R)
 		road_row(oc, R, amb)
@@ -567,17 +561,8 @@ func road_row(oc: VBoxContainer, R: Array, amb: bool) -> void:
 func ret_card() -> void:
 	var S = G.S
 	var c := card()
-	var hh := hrow(c)
-	var tv := VBoxContainer.new()
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hh.add_child(tv)
-	lbl(tv, "Retainers", "H2")
 	var n := G.rt_n()
-	lbl(tv, "Up to %d followers travel with you this run%s. Train them with gold, up to level %d." % [G.RTMAX, (" (%d hired)" % n) if n else "", G.RTLV], "Mute")
-	var kj := lbl(hh, "従", "Kanji")
-	kj.add_theme_font_size_override("font_size", 48)
-	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	kj.modulate.a = 0.85
+	sect(c, "Retainers", "従", "Up to %d followers travel with you this run%s. Train them with gold, up to level %d." % [G.RTMAX, (" (%d hired)" % n) if n else "", G.RTLV])
 	for k in D.RTK:
 		var L := G.rt_l(k)
 		var R: Dictionary = D.RT[k]
@@ -612,16 +597,7 @@ func ret_card() -> void:
 func temple_card() -> void:
 	var S = G.S
 	var c := card()
-	var hh := hrow(c)
-	var tv := VBoxContainer.new()
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hh.add_child(tv)
-	lbl(tv, "Mountain temple", "H2")
-	lbl(tv, "Make an offering and the monks bank Honor for you at once, so you keep it even if you fall. Each offering this run costs more than the last.", "Mute")
-	var kj := lbl(hh, "寺", "Kanji")
-	kj.add_theme_font_size_override("font_size", 48)
-	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	kj.modulate.a = 0.85
+	sect(c, "Mountain temple", "寺", "Make an offering and the monks bank Honor for you at once, so you keep it even if you fall. Each offering this run costs more than the last.")
 	var r := hrow(c)
 	var tp := int(S.get("tp", 0))
 	rt(r, "Offering\n" + mute(("Made %d this run · +%d Honor" % [tp, int(S.get("tph", 0))]) if tp else "None made this run"))
@@ -635,19 +611,9 @@ func ev_card() -> void:
 	var S = G.S
 	var E: Dictionary = D.EV[S["ev"]]
 	var c := card()
-	var hh := hrow(c)
-	var tv := VBoxContainer.new()
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hh.add_child(tv)
-	lbl(tv, E["t"], "H2")
-	lbl(tv, E["d"])
+	sect(c, E["t"], E["k"], E["d"], "")
 	if S["ev"] == "merchant":
 		item_box(c, G.mi_get(), true)
-	var kj := lbl(hh, E["k"], "Kanji")
-	kj.add_theme_font_size_override("font_size", 48)
-	kj.size_flags_horizontal = Control.SIZE_SHRINK_END
-	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	kj.modulate.a = 0.85
 	var fl := flow(c)
 	for i in E["o"].size():
 		var cost := G.ev_cost(S["ev"], i)
@@ -661,6 +627,7 @@ func ev_card() -> void:
 func tab_d() -> void:
 	var S = G.S
 	var c := card()
+	sect(c, "Dojo", "道", "Tap to train for gold. Your students earn while you fight.")
 	var tb := btn(c, "Train · +%s gold" % G.f2(G.tap_gold()), func():
 		S["gold"] += G.tap_gold()
 		upd(), "BigButton")
@@ -670,9 +637,9 @@ func tab_d() -> void:
 	tb.resized.connect(func(): tb.pivot_offset = tb.size / 2)
 	lbl(c, "Training pays only a trickle. The real income comes from your students: each kind earns 1.5 times as much at 10, 25, 50 and 100 owned. Your dojo keeps earning while you are away (up to 2 hours).", "Mute", true)
 	var u := card()
-	lbl(u, "Dojo upgrades", "H2")
+	sect(u, "Dojo upgrades", "鍛", "Sharpen your focus and take on students.")
 	var r := hrow(u)
-	rt(r, "Sharper Focus %s\n%s" % [mute("lvl %d" % S["tl"]), mute("Next level: %s → %s gold per tap. Each level adds 0.5 base gold, your gold bonuses multiply it%s." % [G.f2(G.tap_gold()), G.f2(G.tap_at(int(S["tl"]) + 1)), "" if (int(S["tl"]) + 1) % 5 else ", and this level doubles it"])])
+	rt(r, "[b]Sharper Focus[/b] %s\n%s" % [mute("lvl %d" % S["tl"]), mute("Next level: %s → %s gold per tap. Each level adds 0.5 base gold, your gold bonuses multiply it%s." % [G.f2(G.tap_gold()), G.f2(G.tap_at(int(S["tl"]) + 1)), "" if (int(S["tl"]) + 1) % 5 else ", and this level doubles it"])])
 	btn(r, "%s gold" % G.fmt(G.tcost()), func():
 		if S["gold"] >= G.tcost():
 			S["gold"] -= G.tcost()
@@ -689,7 +656,7 @@ func tab_d() -> void:
 				break
 		line(u)
 		var rw := hrow(u)
-		rt(rw, "%s %s\n%s" % [b[0], mute("×%d%s" % [n, (" · ×%s bonus" % G.f2(x)) if x > 1 else ""]), mute("%s gold/s each%s" % [G.f2(b[2] * x), (" · income ×1.5 at %d" % nm) if nm != null else ""])])
+		rt(rw, "[b]%s[/b] %s\n%s" % [b[0], mute("×%d%s" % [n, (" · ×%s bonus" % G.f2(x)) if x > 1 else ""]), mute("%s gold/s each%s" % [G.f2(b[2] * x), (" · income ×1.5 at %d" % nm) if nm != null else ""])])
 		var idx: int = i
 		btn(rw, "%s gold" % G.fmt(G.dcost(i)), func():
 			if S["gold"] >= G.dcost(idx):
@@ -719,20 +686,19 @@ func tab_s() -> void:
 	var st := G.stats()
 	var hc := G.hcost()
 	var c := card()
-	lbl(c, "Healer", "H2")
+	sect(c, "Healer", "癒", "Restores all your health. The price rises as you progress.")
 	var r := hrow(c)
-	rt(r, "Full heal\n" + mute("Restores all your health."))
+	rt(r, "[b]Full heal[/b]\n" + mute("Health %d / %d" % [S["hp"], st["hp"]]))
 	btn(r, "Heal · %s gold" % G.fmt(hc), func():
 		S["gold"] -= hc
 		S["hp"] = st["hp"]
 		ui("You are fully healed."), "", S["gold"] < hc or S["hp"] >= st["hp"])
 	var cc := card()
-	lbl(cc, "Treasure chests", "H2")
-	lbl(cc, "Each chest holds 4 randomly rolled items: a weapon or armour, a helmet or charm, and two of any kind. Tap Odds to see what a chest can hold. Prices rise as you progress. Buy 5, 10 or 25 at once to see the best 5 items.", "Mute")
+	sect(cc, "Treasure chests", "宝", "Each chest holds 4 randomly rolled items: a weapon or armour, a helmet or charm, and two of any kind. Tap Odds to see what a chest can hold. Prices rise as you progress. Buy 5, 10 or 25 at once to see the best 5 items.")
 	for i in D.CH.size():
 		line(cc)
 		var rw := hrow(cc)
-		lbl(rw, D.CH[i]["n"])
+		rt(rw, "[b]%s %s[/b]" % [D.CH[i]["k"], D.CH[i]["n"]]).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var tip := rt(cc, tip_text(D.CH[i]), 16)
 		tip.visible = false
 		btn(rw, "Odds", func(): tip.visible = not tip.visible, "AltButton")
@@ -769,8 +735,7 @@ var gf := "all"
 func tab_g() -> void:
 	var S = G.S
 	var c := card()
-	lbl(c, "Equipped", "H2")
-	lbl(c, "Forging adds 10% to an item for good. Reforging rerolls its stats and abilities, and you choose which version to keep.", "Mute")
+	sect(c, "Equipped", "具", "Forging adds 10% to an item for good. Reforging rerolls its stats and abilities, and you choose which version to keep.")
 	for s in D.SLOTS:
 		lbl(c, D.SN[s], "Mute")
 		var it = S.get(s)
@@ -790,7 +755,7 @@ func tab_g() -> void:
 			btn(bv, "Forge +%d · %s" % [int(it.get("f", 0)) + 1, G.fmt(fc)], func():
 				var m := G.forge(slot)
 				if m != "":
-					ui(m), "AltButton", S["gold"] < fc, fc)
+					ui(m), "", S["gold"] < fc, fc)
 		btn(bv, "Reforge · %s" % G.fmt(rc), func(): reforge_screen(slot), "AltButton", S["gold"] < rc, rc)
 	var inv: Array = S["inv"].filter(func(i): return gf == "all" or i["s"] == gf)
 	inv.sort_custom(func(x, y):
@@ -798,8 +763,7 @@ func tab_g() -> void:
 			return x["r"] > y["r"]
 		return G.ipw(x) > G.ipw(y))
 	var ic := card()
-	lbl(ic, "Inventory (%d)" % S["inv"].size(), "H2")
-	lbl(ic, "Tap an underlined word to see what it does.", "Mute")
+	sect(ic, "Inventory (%d)" % S["inv"].size(), "蔵", "Tap an underlined word to see what it does.")
 	var hr := flow(ic)
 	btn(hr, "Equip best", func():
 		var n := G.equip_best()
@@ -880,7 +844,7 @@ func tab_h() -> void:
 	cz.pressed.connect(customize_screen)
 	centered(hc, cz)
 	var ac := card()
-	lbl(ac, "Attributes", "H2")
+	sect(ac, "Attributes", "力")
 	var gr := GridContainer.new()
 	gr.columns = 2
 	gr.add_theme_constant_override("h_separation", 16)
@@ -896,8 +860,7 @@ func tab_h() -> void:
 		gr.add_child(v)
 	perk_cards()
 	var rc := card()
-	lbl(rc, "This run", "H2")
-	lbl(rc, "Wins %d · Defeats %d · Ascension %d · Honor banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()], "Mute")
+	sect(rc, "This run", "旅", "Wins %d · Defeats %d · Ascension %d · Honor banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()])
 	var rtb := Button.new()
 	rtb.text = "Retire this run"
 	rtb.theme_type_variation = "AltButton"
@@ -916,9 +879,9 @@ func perk_cards() -> void:
 		if G.pk(k):
 			own = true
 	var c := card()
-	lbl(c, "Kago (加護)", "H2")
+	sect(c, "Kago", "加護", "Blessings from the gods, earned as you level up.")
 	if not own:
-		lbl(c, "Level up to receive kago, blessings from the gods.", "Mute")
+		lbl(c, "None yet. Level up to receive your first.", "Mute")
 	else:
 		for g in D.GOD:
 			var ks := D.PK.keys().filter(func(k): return D.PK[k]["g"] == g)
@@ -930,8 +893,7 @@ func perk_cards() -> void:
 				t += "\n" + mute("%s%s%s — %s" % ["● " if r else "○ ", D.PK[k]["n"], (" " + D.RO[r] + ((" / " + D.RO[D.PK[k]["m"]]) if D.PK[k]["m"] > 1 else "")) if r else "", D.PK[k]["d"]])
 			rt(c, t)
 	var lc := card()
-	lbl(lc, "Legendary kago", "H2")
-	lbl(lc, "Take both kago a legendary needs and it can appear in your kago choices.", "Mute")
+	sect(lc, "Legendary kago", "伝", "Take both kago a legendary needs and it can appear in your kago choices.")
 	for k in D.LEGD:
 		var L: Dictionary = D.LEGD[k]
 		var st := "Owned" if G.pk(k) else ("Ready: can appear in your next kago choice" if L["req"].all(func(r): return G.pk(r) > 0) else "Locked")
@@ -1095,6 +1057,24 @@ func hero_title(parent: Control, kanji: String, title: String) -> void:
 	lbl(parent, kanji, "Kanji", true)
 	lbl(parent, title, "H1", true)
 
+## A card's heading in the one shared style: a bold title (and an optional line under it) on the left,
+## a large lacquer-red kanji seal on the right. Returns the title column so callers can add to it.
+func sect(parent: Control, title: String, kanji: String, desc := "", desc_style := "Mute") -> VBoxContainer:
+	var hh := hrow(parent)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hh.add_child(tv)
+	lbl(tv, title, "H2")
+	if desc != "":
+		lbl(tv, desc, desc_style)
+	var kj := lbl(hh, kanji, "Kanji")
+	kj.add_theme_font_size_override("font_size", 48 if kanji.length() < 2 else 36)
+	kj.size_flags_horizontal = Control.SIZE_SHRINK_END
+	kj.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	kj.modulate.a = 0.85
+	return tv
+
 func hall(msg := "") -> void:
 	var M := G.M
 	var a := int(M["asc"])
@@ -1105,17 +1085,14 @@ func hall(msg := "") -> void:
 		rt(card(), msg)
 	big_go(app, G.pick(D.GOQ), ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
 	var c := card()
-	var h := hrow(c)
-	lbl(h, "Hall of Legacy", "H2")
-	var hl := rt(h, "[right]Honor [b]%d[/b][/right]" % M["honor"])
-	hl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	lbl(c, "Best stage: %d. Honor permanently strengthens every future run." % M["best"], "Mute")
+	var ht := sect(c, "Hall of Legacy", "誉", "Best stage: %d. Honor permanently strengthens every future run." % M["best"])
+	rt(ht, "Honor [b]%d[/b]" % M["honor"])
 	for g in D.LG:
 		var r := G.lg(g["k"])
 		var cost := 5 * (r + 1)
 		line(c)
 		var rw := hrow(c)
-		rt(rw, "%s %s\n%s" % [g["n"], mute("%d/%d" % [r, g["m"]]), mute(g["d"])])
+		rt(rw, "[b]%s[/b] %s\n%s" % [g["n"], mute("%d/%d" % [r, g["m"]]), mute(g["d"])])
 		var key: String = g["k"]
 		var mx: int = g["m"]
 		btn(rw, "Max" if r >= mx else "%d Honor" % cost, func():
@@ -1125,8 +1102,7 @@ func hall(msg := "") -> void:
 				G.save()
 				hall(), "", r >= mx or M["honor"] < cost)
 	var ac := card()
-	lbl(ac, "Ascension", "H2")
-	lbl(ac, "Beat the final boss to unlock a harder ascension. Higher ascensions earn more Honor.", "Mute")
+	sect(ac, "Ascension", "昇", "Beat the final boss to unlock a harder ascension. Higher ascensions earn more Honor.")
 	var f := flow(ac)
 	for i in int(M["ascMax"]) + 1:
 		var v := i
@@ -1157,7 +1133,7 @@ func create_screen() -> void:
 		lbl(app, "Your last samurai is ready. Change anything you like.", "Mute", true)
 	var pv := shrine(lk, cls[0])
 	var nc := card()
-	lbl(nc, "Name", "H2")
+	sect(nc, "Name", "名")
 	var nm := LineEdit.new()
 	nm.max_length = 14
 	nm.placeholder_text = "Your name"
@@ -1165,14 +1141,14 @@ func create_screen() -> void:
 	nc.add_child(nm)
 	_phone_text(nm, "Your samurai's name")
 	var gc := card()
-	lbl(gc, "Gender", "H2")
+	sect(gc, "Gender", "性")
 	var gr := hrow(gc)
 	var cc := card()
-	lbl(cc, "Samurai type", "H2")
+	sect(cc, "Samurai type", "型")
 	var cr := VBoxContainer.new()
 	cc.add_child(cr)
 	var ap := card()
-	lbl(ap, "Appearance", "H2")
+	sect(ap, "Appearance", "装")
 	var cu := VBoxContainer.new()
 	cu.add_theme_constant_override("separation", 6)
 	ap.add_child(cu)
