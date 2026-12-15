@@ -23,6 +23,12 @@ function mk(s, b, v) {
     f.bi = Math.min(BOSSD.length - 1, Math.max(0, Math.floor(s / BE) - 1));
     f.ti = BOSSD[f.bi].ti;
     f.lk = Object.assign({}, BOSSD[f.bi].lk);
+  } else {
+    // Each stretch of the climb has its own rivals (FBAND in js/data/fighters.js).
+    const k = pick(FBAND[Math.min(FBAND.length - 1, Math.max(0, Math.floor((s - 1) / BE)))]);
+    f.fid = k;
+    if (FTR[k].hu) f.hu = pick(FHUE);
+    if (FTR[k].nm) f.n = pick(FTR[k].nm) + " the " + FTR[k].n;
   }
   let nw = b ? 0 : s <= 7 ? 2 : s <= 18 ? 1 : rnd(0, 1);
   const ns = b ? (A >= 7 ? 2 : 1) : s <= 7 ? rnd(0, 1) : s <= 18 ? 1 : 2;

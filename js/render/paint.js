@@ -470,4 +470,12 @@ const playAnim = (el, a) => {
     p.dataset.a = a;
     p.dataset.f = -1;
   }
+  // Pixel rivals (js/render/sprites.js) have their own strips, including hurt and dead.
+  const q = el && el.querySelector(".spr"),
+    F = q && typeof FTR !== "undefined" && FTR[q.dataset.fid];
+  if (F && F.a[a] && q.dataset.a !== "dead") {
+    q.dataset.a = a;
+    q.dataset.f = -1;
+    q.dataset.t = 0;
+  }
 };

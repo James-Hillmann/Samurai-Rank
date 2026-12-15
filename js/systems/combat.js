@@ -14,7 +14,7 @@ async function fight(i) {
     tm = (1 - 0.04 * pk("scales")) * (pk("orochi") ? 0.88 : 1);
   let turn = 0;
   $("#app").innerHTML =
-    `<div class='card row'><b class='ttl'>Stage ${S.st}${f.b ? " · Boss" : f.amb ? " · Ambush" : ""}</b><button class='alt' id='sp'>Speed ×${spd}</button></div><div class='stage' id='stage' style="background-image:url(${ART["BG/battle"]})"><div class='arena2'><div class='fighter' id='fm'><div class='fig2'><div>${samurai(S.lk, S.cls, wrOf(), 0, arOf())}</div></div></div><div class='fighter' id='ff'><div class='fig2'><div style='transform:scaleX(-1)'>${samurai(f.lk, f.cls, fr(f), 0, fr(f), f.b ? "boss" : "foe")}</div></div></div></div></div><div class='card'><div class='arena'><div><b>${S.name}</b><div class='mute' id='hm'>${me.hp} / ${me.max}</div><div class='bar'><i id='bm' style='width:${(me.hp / me.max) * 100}%'></i></div></div><div><b>${f.n}</b><div class='mute' id='hf'>${fo.hp} / ${fo.max}</div><div class='bar foe'><i id='bf' style='width:100%'></i></div></div></div><p class='log' id='lg' aria-live='polite'>${f.amb ? (rtL("shi") ? "Ambush! Your shinobi saw it coming." : "Ambush! " + f.n + " strikes first.") : "Steel is drawn."}</p></div>`;
+    `<div class='card row'><b class='ttl'>Stage ${S.st}${f.b ? " · Boss" : f.amb ? " · Ambush" : ""}</b><button class='alt' id='sp'>Speed ×${spd}</button></div><div class='stage' id='stage' style="background-image:url(${ART["BG/battle"]})"><div class='arena2'><div class='fighter' id='fm'><div class='fig2'><div>${samurai(S.lk, S.cls, wrOf(), 0, arOf())}</div></div></div><div class='fighter' id='ff'><div class='fig2'><div style='transform:scaleX(-1)'>${foeFig(f, 0, fr(f))}</div></div></div></div></div><div class='card'><div class='arena'><div><b>${S.name}</b><div class='mute' id='hm'>${me.hp} / ${me.max}</div><div class='bar'><i id='bm' style='width:${(me.hp / me.max) * 100}%'></i></div></div><div><b>${f.n}</b><div class='mute' id='hf'>${fo.hp} / ${fo.max}</div><div class='bar foe'><i id='bf' style='width:100%'></i></div></div></div><p class='log' id='lg' aria-live='polite'>${f.amb ? (rtL("shi") ? "Ambush! Your shinobi saw it coming." : "Ambush! " + f.n + " strikes first.") : "Steel is drawn."}</p></div>`;
   $("#sp").onclick = () => {
     spd = spd >= 3 ? 1 : spd + 1;
     M.spd = spd;
@@ -172,6 +172,7 @@ async function fight(i) {
       tag += " Poisoned!";
     }
     el.classList.add("hit");
+    playAnim(el, "hurt");
     fxSlash(
       el,
       isMe ? ["#cfd8e3", "#8fd3ff", "#9af0b4", "#ffd166"][wrOf()] : "#ff5a4a",
@@ -198,6 +199,7 @@ async function fight(i) {
     if (f.b) j = Math.min(j, Math.ceil(fo.max * 0.3));
     fo.hp = Math.max(0, fo.hp - j);
     $("#ff").classList.add("hit");
+    playAnim($("#ff"), "hurt");
     fxNum($("#ff"), "−" + j, "#fff");
     bars();
     note("Your spearman opens with a thrust for " + j + ".");
@@ -212,7 +214,9 @@ async function fight(i) {
   if (bossD(f)) await talk(f, [me.hp > 0 ? bossD(f).lose : bossD(f).win]);
   await nap(300);
   if (me.hp > 0) {
-    $("#ff").classList.add("down");
+    // A pixel rival plays its own death; a painted one topples over.
+    if ($("#ff .spr")) playAnim($("#ff"), "dead");
+    else $("#ff").classList.add("down");
     fxSlash($("#ff"), "#fff", -28, 1);
     $("#fm").classList.add("win");
     burst($("#fm"), "#ffd166", 20);

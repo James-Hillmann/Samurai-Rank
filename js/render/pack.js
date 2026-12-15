@@ -1,5 +1,8 @@
-// The samurai sprite sheets ship packed in assets/samurai.pak instead of as loose pictures.
-// unpackArt() reads the pack once and points PAINT's picture paths at in-memory copies.
+// The character art ships packed in assets/samurai.pak instead of as loose pictures.
+// unpackArt() reads the pack once, keeps an in-memory copy of each picture in ARTPAK
+// (keyed by its original path, such as "assets/fighters/kit/idle.png") and points
+// PAINT's picture paths at those copies.
+const ARTPAK = {};
 // tools/pack_art.py makes the pack and can unpack it for editing.
 function unpackArt() {
   const P = window.PAINT && PAINT.all;
@@ -15,7 +18,8 @@ function unpackArt() {
       for (const [k, [o, n]] of Object.entries(hd.files)) {
         const b = new Uint8Array(n);
         for (let i = 0; i < n; i++) b[i] = u[base + o + i] ^ (((o + i) * 131 + 7) & 255) ^ 0x5a;
-        url[k] = URL.createObjectURL(new Blob([b], { type: "image/webp" }));
+        url[k] = URL.createObjectURL(new Blob([b], { type: /\.png$/.test(k) ? "image/png" : "image/webp" }));
+        ARTPAK[k] = url[k];
       }
       for (const a of Object.keys(P)) {
         const A = P[a];

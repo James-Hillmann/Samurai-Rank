@@ -8,7 +8,7 @@ const GOQ = [
 ];
 const bigGo = (id, q, sub) =>
   `<div class='gowrap'>${"<i class='petal'></i>".repeat(7)}<button id='${id}' class='bigo'><span class='gk'>${q[0]}</span><span class='gt'>${q[1]}</span><span class='gs'>${sub}</span></button></div>`;
-const CREDITS = `<p class='credits'>Credits · Samurai character art: “Samurai Character” by <a href='https://bytebox.itch.io/samurai-character' target='_blank' rel='noopener'>ByteBox</a>.</p>`;
+const CREDITS = `<p class='credits'>Credits · Samurai character art: “Samurai Character” by <a href='https://bytebox.itch.io/samurai-character' target='_blank' rel='noopener'>ByteBox</a>. Rival and yokai art: “Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by <a href='https://craftpix.net/' target='_blank' rel='noopener'>CraftPix.net</a>.</p>`;
 function endRun(v, msg, foe) {
   M.maxLvl = Math.max(M.maxLvl || 1, S.lvl);
   const h = Math.round(

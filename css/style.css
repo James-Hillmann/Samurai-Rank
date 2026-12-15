@@ -1114,3 +1114,22 @@ svg {
     animation: none;
   }
 }
+/* Pixel-art rivals (js/render/sprites.js). Each frame is a 128px square with the fighter
+   standing at its foot, a little left of centre; this sizes them to match the painted samurai. */
+.spr {
+  position: relative;
+  aspect-ratio: 1/1.57;
+  overflow: hidden;
+}
+.spr i {
+  position: absolute;
+  bottom: 0;
+  left: -49%;
+  width: 220%;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.stage .spr {
+  overflow: visible;
+}

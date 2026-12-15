@@ -1,12 +1,15 @@
-"""Pack or unpack the samurai sprite sheets.
+"""Pack or unpack the character art.
 
-The game loads assets/samurai.pak instead of loose pictures, so the ByteBox art
-is not sitting in the repo as files anyone can download on their own.
+The game loads assets/samurai.pak instead of loose pictures, so the ByteBox and
+CraftPix art is not sitting in the repo as files anyone can download on their own.
+Inside the pack each picture keeps the path the game asks for, such as
+assets/samurai/idle.webp or assets/fighters/kit/attack1.png.
 
-  python3 tools/pack_art.py pack FOLDER    pack FOLDER/*.webp into assets/samurai.pak
-  python3 tools/pack_art.py unpack FOLDER  write the pictures out to FOLDER (for editing)
-  python3 tools/pack_art.py godot          write them into godot-src/art/painted for Godot
+  python3 tools/pack_art.py unpack FOLDER  write the pictures to FOLDER (samurai/, fighters/...)
+  python3 tools/pack_art.py pack FOLDER    pack everything under FOLDER into assets/samurai.pak
+  python3 tools/pack_art.py godot          write the samurai frames into godot-src/art/painted
 
+To change the art: unpack to a folder outside the repo, edit, pack, delete the folder.
 Keep unpacked copies out of git. The pack is lightly scrambled, not encrypted.
 """
 import json, os, struct, sys
@@ -22,12 +25,15 @@ def scramble(data, start):
 
 def pack(folder):
     files, blob = {}, bytearray()
-    for name in sorted(os.listdir(folder)):
-        if not name.endswith('.webp'):
-            continue
-        raw = open(os.path.join(folder, name), 'rb').read()
-        files['assets/samurai/' + name] = [len(blob), len(raw)]
-        blob += scramble(raw, len(blob))
+    for dirpath, _, names in sorted(os.walk(folder)):
+        for name in sorted(names):
+            if not name.endswith(('.webp', '.png')):
+                continue
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, folder).replace(os.sep, '/')
+            raw = open(path, 'rb').read()
+            files['assets/' + rel] = [len(blob), len(raw)]
+            blob += scramble(raw, len(blob))
     head = json.dumps({'files': files}).encode()
     with open(PAK, 'wb') as f:
         f.write(MAGIC + struct.pack('>I', len(head)) + head + bytes(blob))
@@ -41,16 +47,25 @@ def read():
     files = json.loads(d[10:10 + hl])['files']
     base = 10 + hl
     for key, (o, n) in files.items():
-        yield os.path.basename(key), scramble(d[base + o:base + o + n], o)
+        yield key[len('assets/'):], scramble(d[base + o:base + o + n], o)
 
 
-def unpack(folder, godot=False):
-    os.makedirs(folder, exist_ok=True)
-    for name, data in read():
-        if godot:
-            name = name.replace('-groups.webp', '_g.webp')
-        open(os.path.join(folder, name), 'wb').write(data)
+def unpack(folder):
+    for rel, data in read():
+        path = os.path.join(folder, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, 'wb').write(data)
     print('wrote the pictures to', folder)
+
+
+def godot():
+    out = os.path.join(ROOT, 'godot-src', 'art', 'painted')
+    os.makedirs(out, exist_ok=True)
+    for rel, data in read():
+        if rel.startswith('samurai/'):
+            name = rel.split('/')[-1].replace('-groups.webp', '_g.webp')
+            open(os.path.join(out, name), 'wb').write(data)
+    print('wrote the samurai frames to', out)
 
 
 if __name__ == '__main__':
@@ -60,6 +75,6 @@ if __name__ == '__main__':
     elif cmd == 'unpack' and len(sys.argv) > 2:
         unpack(sys.argv[2])
     elif cmd == 'godot':
-        unpack(os.path.join(ROOT, 'godot-src', 'art', 'painted'), godot=True)
+        godot()
     else:
         print(__doc__)
