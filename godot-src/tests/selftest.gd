@@ -120,7 +120,14 @@ func run(main) -> void:
 	f["tag"] = "Ambush"
 	G.S["riv"] = [f]
 	m.ui()
+	await wait(0.75)
+	await shot("ambush_popup")
+	await wait(1.8)
 	await shot("ambush")
+	print("AMBUSH popup gone ", m.get_node_or_null("ambush_popup") == null)
+	m.ui()
+	await wait(0.4)
+	print("AMBUSH popup again ", m.get_node_or_null("ambush_popup") != null)
 	# fights
 	G.S["lvl"] = 12
 	G.S["w"] = G.gen(3, "w", 12)
@@ -149,8 +156,32 @@ func run(main) -> void:
 		m.buy(2)
 		await wait(0.3)
 		await shot("chest_closed")
-		m.chest_tapped = true
-		await wait(1.1)
+		# a phone tap: the browser sends a touch and then a copied mouse click at the same spot
+		var stg: Control = null
+		for c in m.app.find_children("*", "Control", true, false):
+			if c.mouse_filter == Control.MOUSE_FILTER_STOP and c.custom_minimum_size.y == 230:
+				stg = c
+		var gp: Vector2 = m.get_viewport().get_final_transform() * (stg.get_global_rect().get_center())
+		# let go of anything an earlier test left pressed
+		var r0 := InputEventMouseButton.new(); r0.pressed = false; r0.button_index = MOUSE_BUTTON_LEFT; r0.position = Vector2(5, 5); r0.global_position = Vector2(5, 5)
+		Input.parse_input_event(r0)
+		for ti in 3:
+			var t0 := InputEventScreenTouch.new(); t0.pressed = false; t0.index = ti; t0.position = Vector2(5, 5)
+			Input.parse_input_event(t0)
+		await wait(0.1)
+		var te := InputEventScreenTouch.new(); te.pressed = true; te.position = gp
+		Input.parse_input_event(te)
+		var me := InputEventMouseButton.new(); me.pressed = true; me.button_index = MOUSE_BUTTON_LEFT; me.position = gp; me.global_position = gp
+		Input.parse_input_event(me)
+		await wait(0.1)
+		var me2 := InputEventMouseButton.new(); me2.pressed = false; me2.button_index = MOUSE_BUTTON_LEFT; me2.position = gp; me2.global_position = gp
+		Input.parse_input_event(me2)
+		var te2 := InputEventScreenTouch.new(); te2.pressed = false; te2.position = gp
+		Input.parse_input_event(te2)
+		await wait(1.0)
+		print("CHEST tapped ", m.chest_tapped, " not skipped ", m._qk > 0.0)
+		if not m.chest_tapped or m._qk <= 0.0:
+			errs.append("phone tap skipped the chest reels")
 		await shot("chest_open")
 		await wait(1.6)
 		await shot("chest_slowing")
@@ -328,6 +359,39 @@ func run(main) -> void:
 	G.new_run("Hana", "Woman", "merchant", {"a": D.ARM[1], "c": D.ACC[2], "s": D.SKIN[0], "h": 3, "x": 1, "m": 0})
 	m.end_run(true, "The last warlord falls.")
 	await shot("victory")
+	# every element kago at once, in a real fight
+	G.new_run("Elem", "Man", "bushi", {"a": D.ARM[0], "c": D.ACC[0], "s": D.SKIN[0], "h": 0, "x": 1, "m": 0}, [])
+	G.S["lvl"] = 12
+	G.S["w"] = G.gen(3, "w", 12)
+	G.S["a"] = G.gen(3, "a", 12)
+	for k in ["venom", "rot", "miasma", "tide", "mist", "under", "ember", "blaze", "kindle", "stone", "quake", "boulder", "gale",
+			"plague", "moontide", "pyre", "mountain", "cyclone", "scales", "second", "edge", "vigor", "eagle", "wind"]:
+		G.S["pk"][k] = D.PK[k]["m"] if D.PK.has(k) else 1
+	G.S["hp"] = G.stats()["hp"]
+	G.S["riv"] = null
+	G.S["st"] = 7
+	m.tab = "q"
+	m.ui()
+	m.fight(0)
+	await wait(3.0)
+	await shot("fight_elements")
+	while m.busy:
+		await wait(0.2)
+	await wait(0.3)
+	print("ELEMENTS fight done, hp ", G.S["hp"] if G.S else -1)
+	if G.S != null:
+		m.tab = "h"; m.ui()
+		await wait(0.3)
+		m.scroll.scroll_vertical = 2400
+		await wait(0.3)
+		await shot("kago_cards")
+		G.S["pend"] = 1
+		G.S["off"] = ["plague", "venom", "pyre"]
+		m.perk_pick("")
+		await wait(0.3)
+		await shot("kago_pick")
+		G.S["pend"] = 0
+		G.S["off"] = null
 	m.create_screen()
 	await wait(0.4)
 	await shot("create_again")

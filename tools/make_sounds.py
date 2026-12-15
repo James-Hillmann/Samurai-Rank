@@ -257,6 +257,22 @@ def effects():
     g += taiko(sec, 90, 40, 1.5) * 0.6
     write_wav("gong", fade_out(g, 0.4), 0.85)
 
+    # ambush: a whistling arrow, two hard drum hits and drawn steel, over a low clashing pluck
+    sec = 1.6
+    x = np.zeros(int(sec * SR))
+    wn = int(0.45 * SR)
+    wt = t_of(0.45)
+    fr = 2600 - 1400 * (wt / 0.45) ** 2
+    whistle = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.sin(np.pi * wt / 0.45) ** 1.5 * 0.5
+    whistle += highpass(rng.normal(0, 1, wn), 3000) * np.sin(np.pi * wt / 0.45) ** 2 * 0.25
+    mix_into(x, whistle, 0.0, 0.8, wrap=False)
+    mix_into(x, taiko(0.9, 120, 42, 1.8), 0.42, 1.2, wrap=False)
+    mix_into(x, taiko(0.9, 110, 40, 1.8), 0.58, 1.1, wrap=False)
+    mix_into(x, clash(0.7, 1.05, 0.3), 0.6, 0.8, wrap=False)
+    for m in (38, 39, 45):
+        mix_into(x, pluck(hz(m), 1.0, 0.8), 0.6, 0.5, wrap=False)
+    write_wav("ambush", fade_out(x, 0.3), 0.9)
+
     # victory: rising koto run and a held chord
     yo = [62, 64, 67, 69, 71, 74, 76, 79]
     sec = 2.2

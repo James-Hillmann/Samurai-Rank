@@ -578,3 +578,27 @@ class Mon extends Control:
 		var fs := 19
 		var w := f.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(f, Vector2(ctr.x - w / 2, ctr.y + fs * 0.36), k, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#fffaf0"))
+
+## Three torn claw marks across the ambush band, like a blade raked through it.
+class Claw extends Control:
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		for i in 3:
+			var x0 := w * (0.52 + 0.09 * i)
+			var a := Vector2(x0, h * 0.08)
+			var b := Vector2(x0 + w * 0.12, h * 0.94)
+			var dir := (b - a).normalized()
+			var nrm := Vector2(-dir.y, dir.x)
+			var pts := PackedVector2Array()
+			var segs := 10
+			for k in segs + 1:
+				var u := float(k) / segs
+				var wdt := 5.0 * sin(PI * u)
+				pts.append(a.lerp(b, u) + nrm * wdt)
+			for k in range(segs, -1, -1):
+				var u := float(k) / segs
+				var wdt := 5.0 * sin(PI * u)
+				pts.append(a.lerp(b, u) - nrm * wdt * 0.3)
+			draw_colored_polygon(pts, Color(0.12, 0.0, 0.0, 0.45))
+			draw_polyline(PackedVector2Array([a + nrm * 2, b + nrm * 2]), Color(1, 0.55, 0.45, 0.18), 1.5)

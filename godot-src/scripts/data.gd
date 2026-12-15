@@ -122,6 +122,18 @@ var GOD := {
 	"ama": {"n": "Amaterasu", "t": "Sun", "c": "#ef8f2a"},
 	"tsu": {"n": "Tsukuyomi", "t": "Moon", "c": "#a95bd8"},
 	"ina": {"n": "Inari", "t": "Fortune", "c": "#6fb34a"},
+	"mag": {"n": "Magatsuhi", "t": "Poison", "c": "#8a9a1e"},
+	"sui": {"n": "Suijin", "t": "Water", "c": "#2b8fd0"},
+	"kag": {"n": "Kagutsuchi", "t": "Fire", "c": "#e2531c"},
+	"oya": {"n": "Oyamatsumi", "t": "Earth", "c": "#8d6a3f"},
+}
+## Who each god is, in a line, for the Kago card.
+var GODL := {
+	"mag": "Kami of calamity, born from the filth of the underworld",
+	"sui": "Kami of rivers, wells and rain",
+	"kag": "Kami of fire, whose birth burned his mother",
+	"oya": "Kami of the mountains, elder of the earth",
+	"fuj": "Kami of the wind, who carries the winds in a bag",
 }
 
 var PK := {
@@ -133,6 +145,7 @@ var PK := {
 	"rage": {"g": "rai", "n": "Thunder Drum", "d": "After you are hit, your next strike deals 25% more damage", "m": 3},
 	"wind": {"g": "fuj", "n": "Wind Step", "d": "7% chance to dodge an attack", "m": 3},
 	"kaeshi": {"g": "fuj", "n": "Kaeshi", "d": "20% chance to counter-strike when hit", "m": 2},
+	"gale": {"g": "fuj", "n": "Gale Blade", "d": "15% chance per strike for a second quick slash at half damage", "m": 3},
 	"skin": {"g": "sus", "n": "Serpent Hide", "d": "+8% defense", "m": 5},
 	"vigor": {"g": "sus", "n": "Iron Body", "d": "+10% health", "m": 5},
 	"scales": {"g": "sus", "n": "Orochi Scales", "d": "Take 4% less damage", "m": 3},
@@ -144,6 +157,18 @@ var PK := {
 	"fortune": {"g": "ina", "n": "Merchant’s Eye", "d": "+10% gold from wins", "m": 3},
 	"scholar": {"g": "ina", "n": "Scholar of War", "d": "+20% experience from wins", "m": 3},
 	"dojo": {"g": "ina", "n": "Dojo Blessing", "d": "+15% dojo income", "m": 4},
+	"venom": {"g": "mag", "n": "Venom Edge", "d": "15% chance per strike to poison the foe. Poison stacks up to 5, and each stack eats 2% of their health every turn", "m": 3},
+	"rot": {"g": "mag", "n": "Festering Curse", "d": "Your poison deals 35% more damage", "m": 2},
+	"miasma": {"g": "mag", "n": "Yomi Miasma", "d": "Poisoned foes deal 6% less damage", "m": 3},
+	"tide": {"g": "sui", "n": "Flowing Water", "d": "Heal 2% of your health at the start of each of your turns", "m": 3},
+	"mist": {"g": "sui", "n": "Rain Veil", "d": "Start each duel behind a water shield worth 10% of your health", "m": 3},
+	"under": {"g": "sui", "n": "Undertow", "d": "15% chance per strike to pull the foe off balance, so they lose their next attack", "m": 2},
+	"ember": {"g": "kag", "n": "Ember Blade", "d": "15% chance per strike to set the foe ablaze: they burn for a quarter of your attack each turn, for 3 turns", "m": 3},
+	"blaze": {"g": "kag", "n": "Wildfire", "d": "Your strikes deal 10% more to a burning foe", "m": 3},
+	"kindle": {"g": "kag", "n": "Kindling", "d": "Your burns deal 30% more damage", "m": 2},
+	"stone": {"g": "oya", "n": "Rooted Stance", "d": "Each hit you take adds a stone stack (up to 5) that raises your defense 4% for the duel", "m": 3},
+	"quake": {"g": "oya", "n": "Earthshaker", "d": "Your strikes add 15% of your defense as extra damage", "m": 3},
+	"boulder": {"g": "oya", "n": "Unmoving Mountain", "d": "The first enemy strike each duel does no damage (the first two at rank II)", "m": 2},
 }
 
 var LEGD := {
@@ -155,6 +180,11 @@ var LEGD := {
 	"windfall": {"g": ["ina", "tsu"], "req": ["fortune", "luck"], "n": "Inari’s Windfall", "d": "+25% gold from wins and +15% chance for chest items to upgrade a rarity"},
 	"garrison": {"g": ["hach", "ina"], "req": ["breaker", "dojo"], "n": "Hachiman’s Garrison", "d": "+50% dojo income and +10% attack"},
 	"maelstrom": {"g": ["sus", "rai"], "req": ["vigor", "thun"], "n": "Susanoo’s Maelstrom", "d": "+25% health, and your lightning heals you for half of its damage"},
+	"plague": {"g": ["mag", "sus"], "req": ["venom", "scales"], "n": "Orochi’s Venom", "d": "Every strike poisons, and poison stacks up to 10"},
+	"moontide": {"g": ["sui", "tsu"], "req": ["tide", "second"], "n": "Tide of the Moon", "d": "Flowing Water heals double, and once per duel a water shield worth 25% of your health rises when you fall below 30%"},
+	"pyre": {"g": ["kag", "hach"], "req": ["ember", "edge"], "n": "Kagutsuchi’s Pyre", "d": "Every critical hit sets the foe ablaze, and your burns deal double damage"},
+	"mountain": {"g": ["oya", "sus"], "req": ["stone", "vigor"], "n": "Mountain King", "d": "Stone builds twice as fast, and you send back 20% of the damage you take"},
+	"cyclone": {"g": ["fuj", "rai"], "req": ["gale", "eagle"], "n": "Fujin’s Cyclone", "d": "Gale Blade strikes twice as often, and after each dodge your next strike deals 40% more"},
 }
 
 var TW := {"wound": ["Wounded", "25% less health"], "clumsy": ["Clumsy", "misses 20% of strikes"], "bare": ["Unarmoured", "30% less defense"], "rusty": ["Rusty blade", "20% less attack"]}

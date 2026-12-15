@@ -476,10 +476,14 @@ func tab_q() -> void:
 		ev_card()
 		return
 	S["ev"] = ""
-	var oc := card()
+	var oc := card(null, _amb_style()) if amb else card()
 	if amb:
-		sect(oc, "Ambush!", "襲", D.AMB[S["st"] % D.AMB.size()], "")
+		amb_banner(oc, D.AMB[S["st"] % D.AMB.size()])
 		lbl(oc, "No choosing this time. They strike first, but the reward is half again as big.", "Mute")
+		if not int(R[0].get("seen", 0)):
+			R[0]["seen"] = 1
+			G.save()
+			ambush_popup.call_deferred()
 	else:
 		if S["st"] % D.BE == 0:
 			sect(oc, "Boss duel", "将", "A warlord bars the road. Win and the way ahead opens.")
@@ -514,6 +518,172 @@ func tab_q() -> void:
 				if m != "":
 					ui(m), "AltButton", S["gold"] < bco, bco)
 	road_row(oc, R, amb)
+
+var oc_pulse: StyleBoxFlat = null
+
+## An ambush card: blood-red frame with a pulsing glow, on a paper tinted red.
+func _amb_style() -> StyleBoxFlat:
+	var s := UITheme.card_style(Color("#f8e6e0"), Color("#a81d17"))
+	s.set_border_width_all(3)
+	s.border_width_left = 8
+	s.shadow_color = Color(0.75, 0.05, 0.05, 0.45)
+	s.shadow_size = 10
+	oc_pulse = s
+	return s
+
+## The dark red band across the top of an ambush card, with claw marks and the kanji 襲 (attack).
+func amb_banner(oc: VBoxContainer, line: String) -> void:
+	var bp := PanelContainer.new()
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color("#6e0f0c")
+	bs.border_color = Color("#2a0504")
+	bs.set_border_width_all(2)
+	bs.set_corner_radius_all(8)
+	bs.content_margin_left = 14
+	bs.content_margin_right = 12
+	bs.content_margin_top = 8
+	bs.content_margin_bottom = 8
+	bp.add_theme_stylebox_override("panel", bs)
+	oc.add_child(bp)
+	var cl := FX.Claw.new()
+	cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bp.add_child(cl)
+	var hh := HBoxContainer.new()
+	hh.add_theme_constant_override("separation", 10)
+	bp.add_child(hh)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hh.add_child(tv)
+	var t := lbl(tv, "AMBUSH!", "H2")
+	t.add_theme_color_override("font_color", Color("#fff1e6"))
+	t.add_theme_font_size_override("font_size", 30)
+	var d := lbl(tv, line, "Mute")
+	d.add_theme_color_override("font_color", Color("#f3c9bd"))
+	var kj := lbl(hh, "襲", "Kanji")
+	kj.add_theme_font_size_override("font_size", 58)
+	kj.add_theme_color_override("font_color", Color("#ffd9cc"))
+	kj.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# the frame breathes red while the ambush waits
+	if oc_pulse:
+		var tw := oc.create_tween().set_loops()
+		tw.tween_property(oc_pulse, "shadow_size", 18, 0.7).set_trans(Tween.TRANS_SINE)
+		tw.parallel().tween_property(oc_pulse, "border_color", Color("#e0332a"), 0.7)
+		tw.tween_property(oc_pulse, "shadow_size", 8, 0.7).set_trans(Tween.TRANS_SINE)
+		tw.parallel().tween_property(oc_pulse, "border_color", Color("#a81d17"), 0.7)
+
+## An ambush bursts onto the screen: a red flash, a blade cuts across, 襲 slams down and the page shakes.
+## It clears by itself after a moment, or at a tap.
+func ambush_popup() -> void:
+	var vs := get_viewport_rect().size
+	var ov := Control.new()
+	ov.name = "ambush_popup"
+	ov.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov.z_index = 50
+	ov.position = Vector2.ZERO
+	ov.size = vs
+	add_child(ov)
+	var wash := ColorRect.new()
+	wash.color = Color(0.9, 0.05, 0.03)
+	wash.size = vs
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(wash)
+	var vig := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 1.05)
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.25, 0.0, 0.0, 0.55))
+	gr.set_color(1, Color(0.18, 0.0, 0.0, 0.97))
+	gt.gradient = gr
+	vig.texture = gt
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.size = vs
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vig.modulate.a = 0.0
+	ov.add_child(vig)
+	var mid := Control.new()
+	mid.size = vs
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(mid)
+	var kj := Label.new()
+	kj.text = "襲"
+	kj.theme_type_variation = "Kanji"
+	kj.add_theme_font_size_override("font_size", 220)
+	kj.add_theme_color_override("font_color", Color("#fff4ec"))
+	kj.add_theme_color_override("font_outline_color", Color("#5a0503"))
+	kj.add_theme_constant_override("outline_size", 18)
+	kj.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(kj)
+	kj.reset_size()
+	kj.position = Vector2(vs.x / 2 - kj.size.x / 2, vs.y * 0.36 - kj.size.y / 2)
+	kj.pivot_offset = kj.size / 2
+	kj.scale = Vector2(3.2, 3.2)
+	kj.modulate.a = 0.0
+	var wd := Label.new()
+	wd.text = "AMBUSH!"
+	wd.add_theme_font_override("font", UITheme.bold)
+	wd.add_theme_font_size_override("font_size", 64)
+	wd.add_theme_color_override("font_color", Color("#ffe1d6"))
+	wd.add_theme_color_override("font_outline_color", Color("#3a0302"))
+	wd.add_theme_constant_override("outline_size", 12)
+	wd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(wd)
+	wd.reset_size()
+	var wy := vs.y * 0.36 + kj.size.y / 2 + 4
+	wd.position = Vector2(-wd.size.x, wy)
+	var sub := Label.new()
+	sub.text = "They strike first!"
+	sub.add_theme_font_override("font", UITheme.bold)
+	sub.add_theme_font_size_override("font_size", 26)
+	sub.add_theme_color_override("font_color", Color("#f3c9bd"))
+	sub.add_theme_color_override("font_outline_color", Color("#3a0302"))
+	sub.add_theme_constant_override("outline_size", 8)
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(sub)
+	sub.reset_size()
+	sub.position = Vector2(vs.x / 2 - sub.size.x / 2, wy + wd.size.y + 2)
+	sub.modulate.a = 0.0
+	A.play("ambush")
+	# 1: the screen flashes blood red, then darkens at the edges
+	var t1 := ov.create_tween()
+	t1.tween_property(wash, "modulate:a", 0.15, 0.35).from(0.85)
+	t1.parallel().tween_property(vig, "modulate:a", 1.0, 0.2)
+	# 2: two blades cut across
+	FX.slash(mid, Color("#ff3b2f"), -24, true)
+	var t0 := mid.create_tween()
+	t0.tween_interval(0.12)
+	t0.tween_callback(func(): FX.slash(mid, Color("#ffd0c4"), 22, true))
+	# 3: the kanji slams down, the page shakes, the words slide in
+	var t2 := kj.create_tween()
+	t2.tween_interval(0.18)
+	t2.tween_property(kj, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	t2.parallel().tween_property(kj, "modulate:a", 1.0, 0.12)
+	t2.tween_callback(func():
+		FX.burst(mid, Color("#ff5a3a"), 30)
+		FX.flash(ov, Color(1, 0.85, 0.8, 0.55), 0.25)
+		FX.quake(column)
+		FX.quake(kj))
+	var t3 := wd.create_tween()
+	t3.tween_interval(0.4)
+	t3.tween_property(wd, "position:x", vs.x / 2 - wd.size.x / 2, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t3.tween_property(sub, "modulate:a", 1.0, 0.2)
+	var gone := [false]
+	var close := func():
+		if gone[0] or not is_instance_valid(ov):
+			return
+		gone[0] = true
+		var tc := ov.create_tween()
+		tc.tween_property(ov, "modulate:a", 0.0, 0.3)
+		tc.tween_callback(ov.queue_free)
+	ov.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			if ov.modulate.a > 0.0 and t3.is_running() == false:
+				close.call())
+	var tk := ov.create_tween()
+	tk.tween_interval(1.9)
+	tk.tween_callback(close)
 
 ## The rivals side by side, each with its details stacked underneath, so the choice fits one screen.
 func rival_columns(oc: VBoxContainer, R: Array) -> void:
@@ -930,6 +1100,8 @@ func perk_cards() -> void:
 			if not ks.any(func(k): return G.pk(k) > 0):
 				continue
 			var t := "[b]%s[/b] %s" % [G.col(D.GOD[g]["n"], D.GOD[g]["c"]), mute(D.GOD[g]["t"])]
+			if D.GODL.has(g):
+				t += "\n[i]%s[/i]" % mute(D.GODL[g])
 			for k in ks:
 				var r := G.pk(k)
 				t += "\n" + mute("%s%s%s — %s" % ["● " if r else "○ ", D.PK[k]["n"], (" " + D.RO[r] + ((" / " + D.RO[D.PK[k]["m"]]) if D.PK[k]["m"] > 1 else "")) if r else "", D.PK[k]["d"]])
@@ -1413,11 +1585,18 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	var pulse := ch.create_tween().set_loops()
 	pulse.tween_property(ch, "scale", Vector2(1.05, 1.05), 0.5).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(ch, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE)
+	# a phone tap arrives twice (a touch and a copied mouse click), so a second tap only counts
+	# as "stop the reels" once the first one is well past
+	var tap_at := [0]
 	stg.gui_input.connect(func(e):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			var now := Time.get_ticks_msec()
 			if chest_tapped:
-				_qk = 0.0
-			chest_tapped = true)
+				if now - tap_at[0] > 700:
+					_qk = 0.0
+				return
+			chest_tapped = true
+			tap_at[0] = now)
 	while not chest_tapped:
 		await get_tree().process_frame
 		if not is_instance_valid(ch):
@@ -1603,7 +1782,9 @@ func fight(i: int) -> void:
 		A.play("gong")
 	spd = int(G.M.get("spd", 1))
 	var st := G.stats()
-	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0}
+	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0, "sh": 0, "stone": 0, "pg": 0, "moon": 0, "gust": 0}
+	if G.pk("mist"):
+		me["sh"] = ceili(st["hp"] * 0.1 * G.pk("mist"))
 	var fo := {"hp": f["hp"], "max": f["hp"]}
 	var tm: float = (1 - 0.04 * G.pk("scales")) * (0.88 if G.pk("orochi") else 1.0)
 	var turn := [0]
@@ -1641,21 +1822,48 @@ func fight(i: int) -> void:
 	var hm := lbl(cm, "%d / %d" % [me["hp"], me["max"]], "Mute")
 	var bm := FX.Bar.new(float(me["hp"]) / me["max"], UITheme.HP)
 	cm.add_child(bm)
+	var sm := rt(cm, "", 15)
 	rt(cf, "[b]%s[/b]" % f["n"])
 	var hf := lbl(cf, "%d / %d" % [fo["hp"], fo["max"]], "Mute")
 	var bf := FX.Bar.new(1.0, UITheme.FOE)
 	cf.add_child(bf)
+	var sf := rt(cf, "", 15)
+	if f.get("amb", 0):
+		sfs.border_color = Color("#c0241b")
 	var lg := lbl(ic, (("Ambush! Your shinobi saw it coming." if G.rt_l("shi") > 0 else "Ambush! %s strikes first." % f["n"])) if f.get("amb", 0) else "Steel is drawn.", "Mute")
 	lg.custom_minimum_size.y = 48
 	fight_log = lg
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var note := func(t: String): lg.text = t
+	if f.get("amb", 0):
+		# the ambushers burst out: a red flash over the stage and a jolt
+		A.play("ambush")
+		FX.flash(stage, Color(0.85, 0.05, 0.03, 0.6), 0.7)
+		FX.quake(sframe)
 	var bars := func():
 		bm.set_value(float(me["hp"]) / me["max"])
 		bf.set_value(float(fo["hp"]) / fo["max"])
 		hm.text = "%d / %d" % [me["hp"], me["max"]]
 		hf.text = "%d / %d" % [fo["hp"], fo["max"]]
+		# the elements at work: shields and stone on you, poison and fire on the foe
+		var a := []
+		if me["sh"] > 0:
+			a.append(G.col("Water shield %d" % me["sh"], D.GOD["sui"]["c"]))
+		if me["stone"] > 0:
+			a.append(G.col("Stone ×%d" % me["stone"], D.GOD["oya"]["c"]))
+		if me["gust"] > 0:
+			a.append(G.col("Gust", D.GOD["fuj"]["c"]))
+		sm.text = " · ".join(a)
+		var b := []
+		if int(f.get("pz", 0)) > 0:
+			b.append(G.col("Poison ×%d" % f["pz"], D.GOD["mag"]["c"]))
+		if int(f.get("bn", 0)) > 0:
+			b.append(G.col("Burning", D.GOD["kag"]["c"]))
+		if int(f.get("stun", 0)) > 0:
+			b.append(G.col("Off balance", D.GOD["sui"]["c"]))
+		sf.text = " · ".join(b)
+	bars.call()
 	var bd = boss_d(f)
 	if bd:
 		note.call("%s, %s." % [f["n"], f["ti"]])
@@ -1707,6 +1915,11 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	var crit := false
 	var tag := ""
 	var pk := func(k): return G.pk(k)
+	if is_me and pk.call("tide") and me["hp"] < me["max"]:
+		var hl := ceili(me["max"] * 0.02 * pk.call("tide") * (2 if pk.call("moontide") else 1))
+		me["hp"] = mini(me["max"], me["hp"] + hl)
+		FX.num(stage.fm, "+" + str(hl), Color("#8fd3ff"))
+		bars.call()
 	if is_me:
 		d = maxi(1, roundi(st["atk"] * (0.85 + randf() * 0.3) - f["def"] * (1 - minf(0.8, st["pierce"])) * 0.5))
 		if randf() < st["crit"]:
@@ -1729,9 +1942,47 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			tag += " Lightning!"
 			if pk.call("maelstrom"):
 				me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
+		if pk.call("blaze") and int(f.get("bn", 0)) > 0:
+			d = roundi(d * (1 + 0.1 * pk.call("blaze")))
+		if pk.call("quake"):
+			d += roundi(st["def"] * 0.15 * pk.call("quake"))
+		if me["gust"]:
+			d = roundi(d * 1.4)
+			me["gust"] = 0
+			tag += " Gust!"
 		if f["b"]:
 			d = mini(d, ceili(fo["max"] * 0.3))
 	else:
+		# poison and fire eat at the foe before it moves
+		var dot := 0
+		var dn := ""
+		if int(f.get("pz", 0)) > 0:
+			var pz := ceili(fo["max"] * 0.02 * f["pz"] * (1 + 0.35 * pk.call("rot")) * (0.5 if f["b"] else 1.0))
+			dot += pz
+			FX.num(stage.ff, "−" + str(pz), Color("#c6e05a"))
+			dn = "poison"
+		if int(f.get("bn", 0)) > 0:
+			var bz := maxi(1, roundi(st["atk"] * 0.25 * (1 + 0.3 * pk.call("kindle")) * (2 if pk.call("pyre") else 1)))
+			dot += bz
+			f["bn"] -= 1
+			FX.burst(stage.ff, Color("#ff7a2a"), 10)
+			FX.num(stage.ff, "−" + str(bz), Color("#ffb070"))
+			dn = "flames" if dn == "" else "poison and flames"
+		if dot > 0:
+			fo["hp"] = maxi(0, fo["hp"] - dot)
+			bars.call()
+			if fo["hp"] <= 0:
+				note.call("%s falls to the %s." % [f["n"], dn])
+				await nap(450)
+				return
+			await nap(220)
+		if int(f.get("stun", 0)) > 0:
+			f["stun"] = 0
+			_anim_fig(stage.figf, "stum")
+			note.call("%s is pulled off balance by the undertow and loses the attack." % f["n"])
+			bars.call()
+			await nap(600)
+			return
 		if f.get("ps", 0) and fo["hp"] > 0:
 			var p := maxi(1, ceili(fo["max"] * 0.03))
 			fo["hp"] = maxi(0, fo["hp"] - p)
@@ -1770,6 +2021,8 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 				t += " Lightning strikes back for %d." % l
 				if pk.call("maelstrom"):
 					me["hp"] = mini(me["max"], me["hp"] + ceili(l * 0.5))
+			if pk.call("cyclone"):
+				me["gust"] = 1
 			_anim_fig(stage.figm, "dodge")
 			stage.vm.play("block")
 			FX.num(stage.fm, "Dodged", Color("#bfefff"))
@@ -1781,10 +2034,24 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			note.call(t)
 			await nap(700)
 			return
-		d = maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - st["def"] * 0.5) * tm))
+		var dfe: float = st["def"] * (1 + 0.04 * pk.call("stone") * me["stone"])
+		d = maxi(1, roundi((f["atk"] * (0.85 + randf() * 0.3) - dfe * 0.5) * tm))
 		if f["tr"].has("duelist") and randf() < 0.2:
 			d = roundi(d * 1.7)
 			crit = true
+		if int(f.get("pz", 0)) > 0 and pk.call("miasma"):
+			d = maxi(1, roundi(d * (1 - 0.06 * pk.call("miasma"))))
+		if me["pg"] < pk.call("boulder"):
+			me["pg"] += 1
+			d = 0
+			tag += " The mountain does not move."
+		if d > 0 and me["sh"] > 0:
+			var ab := mini(me["sh"], d)
+			me["sh"] -= ab
+			d -= ab
+			tag += " The water shield takes %d." % ab
+		if pk.call("stone"):
+			me["stone"] = mini(5, me["stone"] + (2 if pk.call("mountain") else 1))
 	# the strike
 	var bx: Vector2 = stage.base.get(att, att.position)
 	var lw := att.size.x * 0.32 * (1 if is_me else -1)
@@ -1823,6 +2090,35 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	if is_me and fo["hp"] > 0 and G.rt_l("shi") > 0 and not f.get("ps", 0) and randf() < G.rt_v("shiP"):
 		f["ps"] = 1
 		tag += " Poisoned!"
+	# the elements: Magatsuhi's poison, Kagutsuchi's fire, Suijin's undertow, Fujin's gale
+	if is_me and fo["hp"] > 0:
+		if pk.call("plague") or (pk.call("venom") and randf() < 0.15 * pk.call("venom")):
+			var cap := 10 if pk.call("plague") else 5
+			if int(f.get("pz", 0)) < cap:
+				f["pz"] = int(f.get("pz", 0)) + 1
+				tag += " Poison ×%d!" % f["pz"]
+				FX.burst(el, Color("#b6d23a"), 8)
+		if (pk.call("ember") and randf() < 0.15 * pk.call("ember")) or (crit and pk.call("pyre")):
+			if int(f.get("bn", 0)) <= 0:
+				tag += " Ablaze!"
+			f["bn"] = 3
+		if pk.call("under") and not int(f.get("stun", 0)) and randf() < 0.15 * pk.call("under"):
+			f["stun"] = 1
+			tag += " Undertow!"
+		if pk.call("gale") and randf() < 0.15 * pk.call("gale") * (2 if pk.call("cyclone") else 1):
+			var gl := maxi(1, roundi(d * 0.5))
+			if f["b"]:
+				gl = mini(gl, ceili(fo["max"] * 0.15))
+			fo["hp"] = maxi(0, fo["hp"] - gl)
+			tag += " Gale Blade for %d!" % gl
+	if not is_me and d > 0 and me["hp"] > 0 and pk.call("mountain") and fo["hp"] > 0:
+		var rf := maxi(1, roundi(d * 0.2))
+		fo["hp"] = maxi(0, fo["hp"] - rf)
+		tag += " The mountain sends back %d." % rf
+	if not is_me and pk.call("moontide") and not me["moon"] and me["hp"] > 0 and me["hp"] < me["max"] * 0.3:
+		me["moon"] = 1
+		me["sh"] += ceili(me["max"] * 0.25)
+		tag += " The moon tide rises!"
 	A.play("crit" if crit else ("hit" if is_me else "hurt"), randf_range(0.93, 1.07))
 	var hv: Control = stage.vf if is_me else stage.vm
 	hv.modulate = Color(1.5, 0.55, 0.45)
@@ -1831,7 +2127,13 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	var sc: Color = (hex(["#cfd8e3", "#8fd3ff", "#9af0b4", "#ffd166"][G.wr_of()]) if is_me else Color("#ff5a4a"))
 	FX.slash(el, sc, -28 if is_me else 208, crit)
 	FX.burst(el, Color("#ffd166") if crit else (Color.WHITE if is_me else Color("#ff8a7a")), 16 if crit else 8)
-	FX.num(el, ("CRIT −" if crit else "−") + str(d), Color("#ffd166") if crit else Color.WHITE, crit)
+	FX.num(el, ("CRIT −" if crit else "−") + str(d) if d > 0 else "Held", Color("#ffd166") if crit else Color.WHITE, crit)
+	if tag.contains("Ablaze"):
+		FX.burst(el, Color("#ff7a2a"), 14)
+	if tag.contains("Undertow") or tag.contains("moon tide"):
+		FX.flash(stage, Color(0.45, 0.75, 1.0, 0.35))
+	if tag.contains("Gale"):
+		FX.slash(el, Color("#9ff5e4"), 152 if is_me else 28)
 	_shake_fighter(el)
 	if crit:
 		FX.quake(stage.get_parent())
