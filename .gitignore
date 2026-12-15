@@ -3,3 +3,4 @@ assets/samurai/
 assets/fighters/
 godot-src/art/painted/*.webp
 godot-src/art/fighters/*/*.png
+godot-src/audio/*.wav

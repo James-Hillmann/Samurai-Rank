@@ -15,6 +15,7 @@ run/low_processor_mode=false
 D="*res://scripts/data.gd"
 G="*res://scripts/game.gd"
 P="*res://scripts/paint.gd"
+A="*res://scripts/audio.gd"
 
 [display]
 

@@ -152,7 +152,9 @@ func run(main) -> void:
 		m.chest_tapped = true
 		await wait(1.1)
 		await shot("chest_open")
-		await wait(8.0)
+		await wait(1.6)
+		await shot("chest_slowing")
+		await wait(6.0)
 		await shot("chest_done")
 		press("Collect")
 		var inv0 = G.S["inv"].size()
@@ -161,7 +163,7 @@ func run(main) -> void:
 		await wait(0.3)
 		print("MULTI cost ", g0 - G.S["gold"], " = 10 x ", G.cprice(2), " items +", G.S["inv"].size() - inv0)
 		m.chest_tapped = true
-		await wait(3.5)
+		await wait(7.5)
 		await shot("chest_multi")
 		m.scroll.scroll_vertical = 700
 		await wait(0.3)

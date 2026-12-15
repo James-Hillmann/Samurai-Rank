@@ -246,14 +246,25 @@ class Chest extends Control:
 
 ## One slot-machine reel: item names whirl down past a window until stop_on() lands it on the prize.
 class Reel extends Control:
+	## One slot-machine reel. Item names (in their rarity colours) whirl past; stop_on() then slows it
+	## like a prize wheel, each name crawling by a little slower, until it settles on the prize.
 	signal landed
+	signal tick           # a new name passed the window (for the clicking sound)
 	var pool := []        # [text, colour] pairs to whirl through
 	var la: Label
 	var lb: Label
-	var off := 0.0
-	var speed := 1500.0
+	var fsz := 13
+	var running := false  # set true when the chest opens
+	var speed := 15.0     # names per second while spinning freely
+	var pos := 0.0        # how far the reel has turned, in names
+	var cards := {}       # name index -> [text, colour]
 	var fin := []
-	var stage := 0        # 0 spinning, 1 prize queued, 2 prize showing, 3 landed
+	var stage := 0        # 0 spinning, 1 slowing toward the prize, 3 landed
+	var p0 := 0.0
+	var dist := 0.0
+	var dur := 2.0
+	var t := 0.0
+	var vel := 0.0
 	func _init() -> void:
 		clip_contents = true
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -265,11 +276,12 @@ class Reel extends Control:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", 13)
+		l.add_theme_font_override("font", UITheme.bold)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+		l.add_theme_constant_override("outline_size", 3)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(l)
 		return l
-	var fsz := 13
-	var running := false  # set true when the chest opens
 	func _ready() -> void:
 		for l in [la, lb]:
 			l.add_theme_font_size_override("font_size", fsz)
@@ -278,70 +290,79 @@ class Reel extends Control:
 		la.add_theme_font_size_override("font_size", 30)
 		la.size = size
 		resized.connect(func():
-			if stage == 0 and not running:
-				la.size = size)
+			if not running or stage >= 3:
+				la.size = size
+				lb.size = size)
 		lb.text = ""
-	func _fill(l: Label) -> void:
-		if pool.is_empty():
+	func _card(k: int) -> Array:
+		if not cards.has(k):
+			if stage >= 1 and k == int(p0 + dist + 0.5) and not fin.is_empty():
+				cards[k] = fin
+			else:
+				cards[k] = pool.pick_random() if not pool.is_empty() else ["", Color.WHITE]
+		return cards[k]
+	func _show(l: Label, c: Array) -> void:
+		l.text = str(c[0])
+		l.add_theme_color_override("font_color", c[1])
+	## Start slowing down; the prize arrives after `secs` seconds of easing.
+	func stop_on(text: String, c: Color, secs := 2.0) -> void:
+		if stage != 0:
 			return
-		var x: Array = pool.pick_random()
-		l.text = str(x[0])
-		l.add_theme_color_override("font_color", x[1])
-	func stop_on(text: String, c: Color) -> void:
-		if stage == 0:
-			fin = [text, c]
-			stage = 1
+		fin = [text, c]
+		stage = 1
+		p0 = pos
+		# ease-out cubic starts at 3 * dist / dur names per second: match the current speed
+		dist = maxf(3.0, round(speed * secs / 3.0 + fmod(pos, 1.0)) - fmod(pos, 1.0))
+		dur = 3.0 * dist / speed
+		t = 0.0
+		var k := int(p0 + dist + 0.5)
+		cards[k] = fin
 	func now() -> void:
 		## Lands at once (for Skip).
 		if stage >= 3:
 			return
 		fin = fin if not fin.is_empty() else ["", Color.WHITE]
-		la.text = str(fin[0])
-		la.add_theme_color_override("font_color", fin[1])
-		la.modulate.a = 1
-		off = 0
+		_show(la, fin)
+		la.add_theme_font_size_override("font_size", fsz)
 		stage = 3
-		_lay()
+		_lay(0.0, 1.0)
 		landed.emit()
 	func _process(delta: float) -> void:
 		if stage >= 3 or size.y <= 0 or not running:
 			return
 		if la.text == "?":
 			la.add_theme_font_size_override("font_size", fsz)
-			_fill(la)
-			_fill(lb)
-		off += speed * delta
-		if stage >= 1:
-			speed = maxf(520.0, speed - 2600.0 * delta)
-		while off >= size.y and stage < 3:
-			off -= size.y
-			la.text = lb.text
-			la.add_theme_color_override("font_color", lb.get_theme_color("font_color"))
-			if stage == 2:
-				# the prize has reached the window
-				off = 0
-				stage = 3
-				_lay()
-				var tw := create_tween()
-				la.position.y = 10
-				tw.tween_property(la, "position:y", 0.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				landed.emit()
-				return
-			if stage == 1:
-				lb.text = str(fin[0])
-				lb.add_theme_color_override("font_color", fin[1])
-				stage = 2
-			else:
-				_fill(lb)
-		_lay()
-	func _lay() -> void:
+		var before := int(floor(pos))
+		var a := 0.65
+		if stage == 0:
+			pos += speed * delta
+		else:
+			t = minf(dur, t + delta)
+			var u := t / dur
+			pos = p0 + dist * (1.0 - pow(1.0 - u, 3.0))
+			a = lerpf(1.0, 0.65, clampf(pow(1.0 - u, 2.0) * 3.0, 0.0, 1.0))
+		if int(floor(pos)) != before:
+			tick.emit()
+		var k := int(floor(pos))
+		var f := pos - k
+		if stage == 1 and t >= dur:
+			stage = 3
+			_show(la, fin)
+			_lay(0.0, 1.0)
+			var tw := create_tween()
+			la.position.y = 8
+			tw.tween_property(la, "position:y", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			landed.emit()
+			return
+		_show(la, _card(k))
+		_show(lb, _card(k + 1))
+		_lay(f * size.y, a)
+	func _lay(off: float, a: float) -> void:
 		for l in [la, lb]:
 			l.size = size
+			l.modulate.a = a
 		la.position = Vector2(0, off)
 		lb.position = Vector2(0, off - size.y)
-		var blur := 0.65 if stage < 3 else 1.0
-		la.modulate.a = blur
-		lb.modulate.a = blur
 
 ## A soft round glow (for the chest aura).
 static func glow_texture(c: Color) -> GradientTexture2D:
@@ -423,3 +444,137 @@ class Pagoda extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(8, 220), Vector2(142, 220), Vector2(150, 232), Vector2(0, 232)]), dk)
 		for rc in [Rect2(50, 90, 8, 12), Rect2(92, 90, 8, 12), Rect2(46, 132, 8, 14), Rect2(96, 132, 8, 14), Rect2(66, 260, 18, 40)]:
 			draw_rect(rc, gold)
+
+## Painted trimmings for a paper card: a gold inner frame with corner brackets, a sprig of pine or
+## bamboo tucked over one top corner and cherry blossoms or maple leaves at the bottom corner on the
+## same side. Cards take turns, left then right, so neighbours' trimmings never meet in the gap.
+## Shapes are drawn in corner space: +x runs into the card, -x and -y stick out past its edge.
+class Deco extends Control:
+	var kind := 0          # 0 pine + blossoms (left), 1 bamboo + maple (right), 2 pine + maple (left), 3 bamboo + blossoms (right)
+	var ml := 14.0
+	var mt := 12.0
+	const S := 1.45
+	const LEAF := Color("#5a8a3c")
+	const LEAF_D := Color("#355a26")
+	const LEAF_L := Color("#8fbf5e")
+	const BARK := Color("#6b4423")
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _ready() -> void:
+		var sb = get_parent().get_theme_stylebox("panel")
+		if sb:
+			ml = sb.content_margin_left
+			mt = sb.content_margin_top
+		get_parent().resized.connect(queue_redraw)
+	func _draw() -> void:
+		var r := Rect2(-ml, -mt, size.x + ml * 2, size.y + mt * 2)
+		# inner frame and corner brackets, like a mounted scroll
+		draw_rect(r.grow(-4), Color(UITheme.RIM, 0.28), false, 1.0)
+		var b := Color(UITheme.RIM, 0.7)
+		for cx in [0, 1]:
+			for cy in [0, 1]:
+				var p := Vector2(r.position.x + 7 + cx * (r.size.x - 14), r.position.y + 7 + cy * (r.size.y - 14))
+				var dx: float = 10.0 * (1 - 2 * cx)
+				var dy: float = 10.0 * (1 - 2 * cy)
+				draw_polyline(PackedVector2Array([p + Vector2(dx, 0), p, p + Vector2(0, dy)]), b, 1.6)
+		var right := kind % 2 == 1
+		var fx := -1.0 if right else 1.0
+		var x := r.end.x if right else r.position.x
+		draw_set_transform(Vector2(x, r.position.y), 0.0, Vector2(fx * S, S))
+		if kind == 0 or kind == 2:
+			_pine()
+		else:
+			_bamboo()
+		draw_set_transform(Vector2(x, r.end.y), 0.0, Vector2(fx * S, -S))
+		if kind == 0 or kind == 3:
+			_blossoms()
+		else:
+			_maple()
+		draw_set_transform(Vector2.ZERO)
+	# a stylised pine bough: a twig with rounded fans of needles, as on folding screens
+	func _pine() -> void:
+		draw_polyline(PackedVector2Array([Vector2(36, -5), Vector2(20, -4), Vector2(6, -1), Vector2(-2, 8), Vector2(-4, 20)]), BARK, 2.4, true)
+		for c in [[Vector2(-3, 17), 7.0], [Vector2(33, -8), 7.0], [Vector2(18, -9), 9.0], [Vector2(3, -2), 10.5]]:
+			_fan(c[0], c[1])
+	func _fan(c: Vector2, rad: float) -> void:
+		var pts := PackedVector2Array()
+		for i in 13:
+			var a := PI + PI * i / 12.0
+			pts.append(c + Vector2(cos(a) * rad, sin(a) * rad * 0.8))
+		pts.append(c + Vector2(rad * 0.7, rad * 0.18))
+		pts.append(c + Vector2(-rad * 0.7, rad * 0.18))
+		draw_colored_polygon(pts, LEAF)
+		for i in 7:
+			var a := PI + PI * (i + 0.5) / 7.0
+			draw_line(c + Vector2(0, rad * 0.1), c + Vector2(cos(a) * rad * 0.92, sin(a) * rad * 0.74), LEAF_D, 0.8, true)
+		var hi := PackedVector2Array()
+		for i in 7:
+			var a := PI * 1.2 + PI * 0.6 * i / 6.0
+			hi.append(c + Vector2(cos(a) * rad * 0.8, sin(a) * rad * 0.64))
+		draw_polyline(hi, LEAF_L, 1.1, true)
+		pts.append(pts[0])
+		draw_polyline(pts, LEAF_D, 0.9, true)
+	# bamboo: a short stalk with a node and a spray of slim leaves
+	func _bamboo() -> void:
+		draw_line(Vector2(-12, 10), Vector2(-1, -15), Color("#7aa04a"), 3.2, true)
+		draw_line(Vector2(-10, 3), Vector2(-6, 2), Color("#4e6e2c"), 1.6, true)
+		for l in [[Vector2(-3, -9), -2.1, 18.0], [Vector2(-3, -9), -1.55, 26.0], [Vector2(-3, -9), -1.0, 27.0], [Vector2(-3, -9), -0.45, 22.0], [Vector2(-8, 1), -2.6, 12.0]]:
+			var a: float = l[1]
+			_leaf(l[0], Vector2(cos(a), sin(a)), l[2], 4.0, LEAF if l[2] > 20.0 else LEAF_L.darkened(0.1))
+	func _leaf(base: Vector2, d: Vector2, ln: float, w: float, col: Color) -> void:
+		var n := Vector2(-d.y, d.x)
+		var pts := PackedVector2Array()
+		for i in 9:
+			var t := i / 8.0
+			pts.append(base + d * ln * t + n * sin(t * PI) * w * (1.0 - t * 0.35))
+		for i in range(7, 0, -1):
+			var t := i / 8.0
+			pts.append(base + d * ln * t - n * sin(t * PI) * w * 0.8 * (1.0 - t * 0.35))
+		draw_colored_polygon(pts, col)
+		draw_line(base, base + d * ln * 0.9, col.darkened(0.3), 0.8, true)
+	func _blossoms() -> void:
+		draw_polyline(PackedVector2Array([Vector2(30, -3), Vector2(16, -4), Vector2(4, -1), Vector2(-5, 6)]), BARK, 1.8, true)
+		for f in [[Vector2(4, -3), 6.5], [Vector2(19, -6), 5.0], [Vector2(-5, 7), 4.5]]:
+			_flower(f[0], f[1])
+		draw_circle(Vector2(31, -4), 2.0, Color("#e98ea4"))
+		draw_circle(Vector2(26, -8), 1.6, Color("#f2a9bb"))
+	func _flower(c: Vector2, s: float) -> void:
+		for i in 5:
+			var a := -PI / 2 + TAU * i / 5.0
+			draw_circle(c + Vector2(cos(a), sin(a)) * s * 0.62, s * 0.5, Color("#f7c4cf"))
+		for i in 5:
+			var a := -PI / 2 + TAU * i / 5.0
+			draw_circle(c + Vector2(cos(a), sin(a)) * s * 0.74, s * 0.22, Color(1, 1, 1, 0.55))
+		draw_circle(c, s * 0.28, Color("#d9557a"))
+	func _maple() -> void:
+		draw_polyline(PackedVector2Array([Vector2(28, -2), Vector2(14, -3), Vector2(2, 0)]), BARK, 1.6, true)
+		for f in [[Vector2(3, -2), 7.5, 0.3, "#c8442f"], [Vector2(17, -7), 6.0, -0.5, "#e07b2a"], [Vector2(-5, 7), 5.5, 0.9, "#b8322a"]]:
+			_momiji(f[0], f[1], f[2], Color(f[3]))
+	func _momiji(c: Vector2, s: float, rot: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 14:
+			var a := rot - PI / 2 + TAU * i / 14.0
+			var rr := s if i % 2 == 0 else s * 0.42
+			if i == 7:
+				rr = s * 0.3
+			pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(pts, col)
+		draw_line(c, c + Vector2(cos(rot + PI / 2), sin(rot + PI / 2)) * s * 0.9, col.darkened(0.35), 1.0, true)
+
+## A round family crest (mon) in a rarity colour with a kanji in the middle, for gear.
+class Mon extends Control:
+	var k := "刀"
+	var c := Color.WHITE
+	func _init() -> void:
+		custom_minimum_size = Vector2(38, 38)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var ctr := Vector2(19, 19)
+		draw_circle(ctr + Vector2(0, 1.5), 18, Color(0, 0, 0, 0.15))
+		draw_circle(ctr, 18, c.darkened(0.25))
+		draw_circle(ctr, 15.5, c)
+		draw_arc(ctr, 13, 0, TAU, 40, Color(1, 1, 1, 0.45), 1.2, true)
+		var f: Font = UITheme.title
+		var fs := 19
+		var w := f.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, Vector2(ctr.x - w / 2, ctr.y + fs * 0.36), k, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#fffaf0"))

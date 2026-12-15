@@ -203,11 +203,11 @@ func _build_frame() -> void:
 	root.add_child(hd)
 	var mg := MarginContainer.new()
 	for k in ["margin_left", "margin_right"]:
-		mg.add_theme_constant_override(k, 16)
+		mg.add_theme_constant_override(k, 20)
 	mg.add_theme_constant_override("margin_bottom", 28)
 	root.add_child(mg)
 	app = VBoxContainer.new()
-	app.add_theme_constant_override("separation", 10)
+	app.add_theme_constant_override("separation", 22)
 	mg.add_child(app)
 	resized.connect(_layout)
 	_layout()
@@ -236,6 +236,7 @@ func to_top() -> void:
 
 func clear(top := false) -> void:
 	gold_rt = null
+	_deco_n = 0
 	cost_buttons.clear()
 	for c in app.get_children():
 		app.remove_child(c)
@@ -247,6 +248,7 @@ func clear(top := false) -> void:
 	if top:
 		to_top()
 
+var _deco_n := 0
 func card(parent: Control = null, style: StyleBox = null) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", style if style else UITheme.card_style())
@@ -254,6 +256,12 @@ func card(parent: Control = null, style: StyleBox = null) -> VBoxContainer:
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
 	(parent if parent else app).add_child(p)
+	if style == null and parent == null:
+		# a sprig of pine or bamboo and some blossoms or maple leaves, varied from card to card
+		var dc := FX.Deco.new()
+		dc.kind = _deco_n % 4
+		_deco_n += 1
+		p.add_child(dc)
 	return v
 
 func lbl(parent: Control, t: String, variation := "", center := false) -> Label:
@@ -396,6 +404,7 @@ func upd() -> void:
 # ---------------- main game screen ----------------
 func ui(msg := "") -> void:
 	var S = G.S
+	A.music("calm")
 	if S == null:
 		hall()
 		return
@@ -630,6 +639,7 @@ func tab_d() -> void:
 	sect(c, "Dojo", "道", "Tap to train for gold. Your students earn while you fight.")
 	var tb := btn(c, "Train · +%s gold" % G.f2(G.tap_gold()), func():
 		S["gold"] += G.tap_gold()
+		A.play("coin", randf_range(0.95, 1.12), 0.0, 0.05)
 		upd(), "BigButton")
 	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
@@ -709,23 +719,34 @@ func tab_s() -> void:
 			buy_row(cc, i)
 	temple_card()
 
+const SLOT_K := {"w": "刀", "a": "鎧", "k": "兜", "o": "守"}
+## One piece of gear: a tag tinted with its rarity colour and a round crest (mon) with its slot's kanji.
 func item_box(parent: Control, it: Dictionary, cmp := false, empty := "") -> HBoxContainer:
+	var rc: Color = UITheme.LINE if empty != "" else hex(D.RC[it["r"]])
 	var s := StyleBoxFlat.new()
-	s.bg_color = UITheme.BG
-	s.border_color = hex(D.RC[it["r"]])
-	s.border_width_left = 4
-	s.content_margin_left = 10
+	s.bg_color = UITheme.CARD.lerp(rc, 0.07) if empty == "" else UITheme.BG
+	s.border_color = Color(rc, 0.75)
+	s.set_border_width_all(1)
+	s.border_width_left = 5
+	s.set_corner_radius_all(9)
+	s.content_margin_left = 8
 	s.content_margin_right = 10
-	s.content_margin_top = 6
-	s.content_margin_bottom = 6
+	s.content_margin_top = 7
+	s.content_margin_bottom = 7
+	s.shadow_color = Color(rc, 0.18) if empty == "" else Color(0, 0, 0, 0)
+	s.shadow_size = 3
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", s)
 	parent.add_child(p)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("separation", 9)
 	p.add_child(h)
+	var mon := FX.Mon.new()
+	mon.k = SLOT_K.get(str(it.get("s", "w")), "刀")
+	mon.c = rc if empty == "" else Color("#b9ab92")
+	mon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(mon)
 	if empty != "":
-		s.border_color = UITheme.LINE
 		rt(h, mute(empty))
 	else:
 		rt(h, G.it_text(it, cmp))
@@ -859,6 +880,7 @@ func tab_h() -> void:
 		v.add_theme_font_override("font", UITheme.bold)
 		gr.add_child(v)
 	perk_cards()
+	sound_card()
 	var rc := card()
 	sect(rc, "This run", "旅", "Wins %d · Defeats %d · Ascension %d · Honor banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()])
 	var rtb := Button.new()
@@ -872,6 +894,26 @@ func tab_h() -> void:
 			rtb.set_meta("c", 1)
 			rtb.text = "Tap again to end this run")
 	rc.add_child(rtb)
+
+## Music and sound effects on or off, kept between visits.
+func sound_card() -> void:
+	var c := card()
+	sect(c, "Sound", "音", "Music and sound effects, all made for this game.")
+	var f := flow(c)
+	var mb := btn(f, "", func(): pass, "AltOn" if A.mus_on() else "AltButton")
+	var sb := btn(f, "", func(): pass, "AltOn" if A.sfx_on() else "AltButton")
+	var paint := func():
+		mb.text = "Music: On" if A.mus_on() else "Music: Off"
+		sb.text = "Sound effects: On" if A.sfx_on() else "Sound effects: Off"
+		mb.theme_type_variation = "AltOn" if A.mus_on() else "AltButton"
+		sb.theme_type_variation = "AltOn" if A.sfx_on() else "AltButton"
+	paint.call()
+	mb.pressed.connect(func():
+		A.set_music(not A.mus_on())
+		paint.call())
+	sb.pressed.connect(func():
+		A.set_sfx(not A.sfx_on())
+		paint.call())
 
 func perk_cards() -> void:
 	var own := false
@@ -904,6 +946,7 @@ func perk_cards() -> void:
 
 func perk_pick(msg: String) -> void:
 	var S = G.S
+	A.play("level")
 	var av = S.get("off")
 	var ok: bool = av is Array and av.size() > 0 and av.all(func(k): return D.PK.has(k) or D.LEGD.has(k))
 	if not ok:
@@ -1077,6 +1120,7 @@ func sect(parent: Control, title: String, kanji: String, desc := "", desc_style 
 
 func hall(msg := "") -> void:
 	var M := G.M
+	A.music("calm")
 	var a := int(M["asc"])
 	clear(true)
 	hero_title(app, "侍", "Samurai Rank")
@@ -1111,6 +1155,7 @@ func hall(msg := "") -> void:
 	for i in a:
 		mods.append("• A%d: %s" % [i + 1, D.ASC[i]])
 	lbl(ac, "\n".join(mods) if mods.size() else "• No modifiers", "Mute")
+	sound_card()
 
 func create_screen() -> void:
 	clear(true)
@@ -1334,8 +1379,8 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	var rl := []
 	for i in show.size():
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color("#f6ecd6")
-		s.border_color = Color("#3a2a20")
+		s.bg_color = Color("#2b1712")
+		s.border_color = Color("#6b4a2a")
 		s.set_border_width_all(2)
 		s.set_corner_radius_all(6)
 		s.set_content_margin_all(3)
@@ -1345,7 +1390,7 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 		pnl.custom_minimum_size = Vector2(0, 92)
 		var rv := FX.Reel.new()
 		rv.pool = pool
-		rv.fsz = 13 if show.size() <= 4 else 11
+		rv.fsz = 14 if show.size() <= 4 else 12
 		rv.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		pnl.add_child(rv)
 		reels.add_child(pnl)
@@ -1402,37 +1447,56 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	FX.burst(stg, colr, 26)
 	if best >= 4:
 		FX.burst(stg, Color("#ffd166"), 24)
-	for r in rl:
-		r["rv"].running = true
-	# reels stop one after another, left to right
+	A.play("open")
+	var left := [rl.size()]
 	for i in rl.size():
-		await _sl(380 if i == 0 else 260)
-		if not is_instance_valid(v):
-			return
 		var g: Dictionary = show[i]
 		var r: Dictionary = rl[i]
 		var it: Dictionary = g["it"]
 		var k := hex(D.RC[g["r"]])
-		var txt := ("%s\n%s\n%s" % [it["n"], D.RN[g["r"]], G.reel_txt(it)]) if n == 1 else ("%s\n%s" % [it["n"], D.RN[g["r"]]])
-		if _qk <= 0.0:
-			r["rv"].stop_on(txt, k)
-			r["rv"].now()
-		else:
-			r["rv"].stop_on(txt, k)
-			await r["rv"].landed
+		r["txt"] = ("%s\n%s\n%s" % [it["n"], D.RN[g["r"]], G.reel_txt(it)]) if n == 1 else ("%s\n%s" % [it["n"], D.RN[g["r"]]])
+		r["k"] = k
+		r["rv"].tick.connect(func(): A.play("tick", randf_range(0.94, 1.06), 0.0, 0.045))
+		r["rv"].landed.connect(func():
+			left[0] -= 1
+			if not is_instance_valid(r["p"]):
+				return
+			r["s"].border_color = k
+			r["s"].shadow_color = Color(k, 0.7)
+			r["s"].shadow_size = 8
+			var pn: Control = r["p"]
+			pn.pivot_offset = pn.size / 2
+			var pt := pn.create_tween()
+			pt.tween_property(pn, "scale", Vector2(1.08, 1.08), 0.12)
+			pt.tween_property(pn, "scale", Vector2.ONE, 0.12)
+			FX.burst(pn, k, 8 + g["r"] * 5)
+			if _qk > 0.0:
+				A.play("land%d" % g["r"])
+				if g["r"] >= 4:
+					FX.flash(v.get_parent(), Color(1, 1, 1, 0.85), 0.4))
+		r["rv"].running = true
+	# every name whirls past for a moment, then the reels slow one after another, left to right,
+	# like a prize wheel clicking to a stop
+	await _sl(900)
+	for i in rl.size():
 		if not is_instance_valid(v):
 			return
-		r["s"].border_color = k
-		r["s"].shadow_color = Color(k, 0.7)
-		r["s"].shadow_size = 8
-		var pn: Control = r["p"]
-		pn.pivot_offset = pn.size / 2
-		var pt := pn.create_tween()
-		pt.tween_property(pn, "scale", Vector2(1.08, 1.08), 0.12)
-		pt.tween_property(pn, "scale", Vector2.ONE, 0.12)
-		FX.burst(pn, k, 8 + g["r"] * 5)
-		if g["r"] >= 4 and _qk > 0.0:
-			FX.flash(v.get_parent(), Color(1, 1, 1, 0.85), 0.4)
+		var r: Dictionary = rl[i]
+		if _qk <= 0.0:
+			break
+		r["rv"].stop_on(r["txt"], r["k"], 2.2 if i == rl.size() - 1 else 1.7)
+		await _sl(420)
+	if not is_instance_valid(v):
+		return
+	if _qk <= 0.0:
+		for r in rl:
+			r["rv"].stop_on(r["txt"], r["k"])
+			r["rv"].now()
+		A.play("land%d" % best)
+	while left[0] > 0 and _qk > 0.0:
+		await get_tree().process_frame
+		if not is_instance_valid(v):
+			return
 	for r in rl:
 		r["rv"].now()
 	stl.text = "Legendary pull!" if best >= 4 else ("Rare find!" if best >= 2 else "Chest opened.")
@@ -1534,6 +1598,9 @@ func fight(i: int) -> void:
 	S["inf"] = f["n"]
 	G.save()
 	busy = true
+	A.music("battle")
+	if f["b"]:
+		A.play("gong")
 	spd = int(G.M.get("spd", 1))
 	var st := G.stats()
 	var me := {"hp": maxi(1, S["hp"]), "max": st["hp"], "rage": 0, "used": 0}
@@ -1614,6 +1681,7 @@ func fight(i: int) -> void:
 	if bd:
 		await talk(stage, f, [bd["lose"] if me["hp"] > 0 else bd["win"]])
 	await nap(300)
+	A.play("win" if me["hp"] > 0 else "lose")
 	if me["hp"] > 0:
 		# a pixel rival plays its own death; a painted one topples over
 		if stage.vf is SpriteView:
@@ -1705,6 +1773,7 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 			_anim_fig(stage.figm, "dodge")
 			stage.vm.play("block")
 			FX.num(stage.fm, "Dodged", Color("#bfefff"))
+			A.play("swish", randf_range(0.9, 1.1))
 			if pk.call("tempest"):
 				FX.flash(stage, Color(1, 0.98, 0.67, 0.6))
 				FX.slash(stage.ff, Color("#fff27a"), 90, true)
@@ -1754,6 +1823,7 @@ func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictio
 	if is_me and fo["hp"] > 0 and G.rt_l("shi") > 0 and not f.get("ps", 0) and randf() < G.rt_v("shiP"):
 		f["ps"] = 1
 		tag += " Poisoned!"
+	A.play("crit" if crit else ("hit" if is_me else "hurt"), randf_range(0.93, 1.07))
 	var hv: Control = stage.vf if is_me else stage.vm
 	hv.modulate = Color(1.5, 0.55, 0.45)
 	if is_me:
@@ -1835,6 +1905,7 @@ func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary) -> void
 # ---------------- end of a run ----------------
 func end_run(v: bool, msg: String, foe = null) -> void:
 	var r := G.end_run(v)
+	A.music("calm")
 	clear(true)
 	if v or foe == null:
 		hero_title(app, "将軍" if v else "敗", "You are Shogun" if v else "Your run has ended")
