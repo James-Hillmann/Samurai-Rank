@@ -146,6 +146,16 @@ func _let_go_of_button() -> void:
 	r.global_position = r.position
 	Input.parse_input_event(r)
 
+## Puts the page back where it was after a screen is redrawn in place.
+func _hold_scroll(sv: int) -> void:
+	_t_vel = 0.0
+	for k in 3:
+		scroll.scroll_vertical = sv
+		_t_pos = float(sv)
+		await get_tree().process_frame
+	scroll.scroll_vertical = sv
+	_t_pos = float(sv)
+
 func _fling(delta: float) -> void:
 	if _t_id != -1 or absf(_t_vel) < 30.0 or scroll == null:
 		if _t_id == -1:
@@ -1325,16 +1335,21 @@ func sect(parent: Control, title: String, kanji: String, desc := "", desc_style 
 	kj.modulate.a = 0.85
 	return tv
 
-func hall(msg := "") -> void:
+var _hall_goq = null
+func hall(msg := "", keep := false) -> void:
 	var M := G.M
 	A.music("calm")
 	var a := int(M["asc"])
-	clear(true)
+	# spending Honor or picking an ascension redraws the hall where it was, with the same words
+	var sv := scroll.scroll_vertical
+	clear(not keep)
+	if not keep or _hall_goq == null:
+		_hall_goq = G.pick(D.GOQ)
 	hero_title(app, "侍", "Samurai Rank")
 	lbl(app, "Climb %d stages and defeat five warlords to become Shogun. You have one life: fall once and the run ends, but your Honor lasts." % D.NS, "Mute", true)
 	if msg != "":
 		rt(card(), msg)
-	big_go(app, G.pick(D.GOQ), ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
+	big_go(app, _hall_goq, ("Begin a new run · best stage %d" % M["best"]) if int(M["best"]) else "Begin your first run", create_screen)
 	var c := card()
 	var ht := sect(c, "Hall of Legacy", "誉", "Best stage: %d. Honor permanently strengthens every future run." % M["best"])
 	rt(ht, "Honor [b]%d[/b]" % M["honor"])
@@ -1351,18 +1366,21 @@ func hall(msg := "") -> void:
 				M["honor"] -= cost
 				M["leg"][key] = G.lg(key) + 1
 				G.save()
-				hall(), "", r >= mx or M["honor"] < cost)
+				A.play("coin")
+				hall(msg, true), "", r >= mx or M["honor"] < cost)
 	var ac := card()
 	sect(ac, "Ascension", "昇", "Beat the final boss to unlock a harder ascension. Higher ascensions earn more Honor.")
 	var f := flow(ac)
 	for i in int(M["ascMax"]) + 1:
 		var v := i
-		btn(f, str(i), func(): M["asc"] = v; G.save(); hall(), "AltOn" if i == a else "AltButton")
+		btn(f, str(i), func(): M["asc"] = v; G.save(); hall(msg, true), "AltOn" if i == a else "AltButton")
 	var mods := []
 	for i in a:
 		mods.append("• A%d: %s" % [i + 1, D.ASC[i]])
 	lbl(ac, "\n".join(mods) if mods.size() else "• No modifiers", "Mute")
 	sound_card()
+	if keep:
+		_hold_scroll(sv)
 
 func create_screen() -> void:
 	clear(true)

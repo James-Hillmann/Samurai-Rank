@@ -81,3 +81,6 @@ Files, in load order:
 - Web cache: export_presets.cfg head_include adds ?v=<page date> to the index.pck fetch so phones load the newest build.
 - Fights bank a win (G.win_fight) as soon as the foe falls, before the closing animation. A reload mid-fight (S["inf"] set) restarts the same duel: main._ready clears inf, shows the road and calls _restart_duel on the rival with that name (health as it was before the fight).
 - Difficulty: D.HARD (2.24) multiplies every foe's health and attack in G.mk, easing in over stages 1-3 (half the extra at stage 1). Liam asked for about 5x harder on Dec 15.
+
+- Hall of Honor: buying with Honor or picking an ascension calls `hall(msg, true)`, which keeps the scroll place (`_hold_scroll`) and the same start-button words (`_hall_goq`).
+- Web sound: export_presets.cfg head_include also wakes sound on the first tap (tracks every AudioContext and resumes it, plays a silent looping audio element and sets `navigator.audioSession.type = 'playback'` so iPhones play sound with the silent switch on).
