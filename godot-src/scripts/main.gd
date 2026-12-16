@@ -10,6 +10,8 @@ var pag_r: Control
 var tab := "q"
 var busy := false
 var _no_perk := false
+const DOJO_TAPS := 5
+var _dojo_taps := 0
 var spd := 1
 var gold_rt: RichTextLabel = null
 var cost_buttons: Array = []
@@ -864,13 +866,21 @@ func ev_card() -> void:
 func tab_d() -> void:
 	var S = G.S
 	var c := card()
-	sect(c, "Dojo", "道", "Tap to train for gold. Your students earn while you fight.")
+	sect(c, "Dojo", "道", "Tap five times to finish a training and earn gold. Your students earn while you fight.")
+	# five taps make one training; the button shows how far along you are
+	var tl := func(): return "Train · %s+%s gold" % [("%d / %d · " % [_dojo_taps, DOJO_TAPS]) if _dojo_taps else "", G.f2(G.tap_gold())]
 	var tbh := []
-	var tb := btn(c, "Train · +%s gold" % G.f2(G.tap_gold()), func():
-		S["gold"] += G.tap_gold()
-		A.play("coin", randf_range(0.95, 1.12), 0.0, 0.05)
+	var tb := btn(c, tl.call(), func():
+		_dojo_taps += 1
+		if _dojo_taps >= DOJO_TAPS:
+			_dojo_taps = 0
+			S["gold"] += G.tap_gold()
+			A.play("coin", 1.18, 2.0)
+			FX.dojo_rain(self)
+		else:
+			A.play("coin", 0.9 + 0.04 * _dojo_taps, -5.0)
 		if tbh.size() and is_instance_valid(tbh[0]):
-			FX.dojo_rain(self, tbh[0], randi_range(2, 3))
+			tbh[0].text = tl.call()
 		upd(), "BigButton")
 	tbh.append(tb)
 	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -881,7 +891,7 @@ func tab_d() -> void:
 	var u := card()
 	sect(u, "Dojo upgrades", "鍛", "Sharpen your focus and take on students.")
 	var r := hrow(u)
-	rt(r, "[b]Sharper Focus[/b] %s\n%s" % [mute("lvl %d" % S["tl"]), mute("Next level: %s → %s gold per tap. Each level adds 0.5 base gold, your gold bonuses multiply it%s." % [G.f2(G.tap_gold()), G.f2(G.tap_at(int(S["tl"]) + 1)), "" if (int(S["tl"]) + 1) % 5 else ", and this level doubles it"])])
+	rt(r, "[b]Sharper Focus[/b] %s\n%s" % [mute("lvl %d" % S["tl"]), mute("Next level: %s → %s gold per training. Each level adds 0.5 base gold, your gold bonuses multiply it%s." % [G.f2(G.tap_gold()), G.f2(G.tap_at(int(S["tl"]) + 1)), "" if (int(S["tl"]) + 1) % 5 else ", and this level doubles it"])])
 	btn(r, "%s gold" % G.fmt(G.tcost()), func():
 		if S["gold"] >= G.tcost():
 			S["gold"] -= G.tcost()
