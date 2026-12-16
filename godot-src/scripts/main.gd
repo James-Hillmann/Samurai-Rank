@@ -1504,22 +1504,13 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 	dark.size = vs
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ov.add_child(dark)
-	# a warm glow behind the offer, breathing slowly
-	var glow := TextureRect.new()
-	var gt := GradientTexture2D.new()
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	var gr := Gradient.new()
-	gr.set_color(0, Color(1.0, 0.72, 0.3, 0.45))
-	gr.set_color(1, Color(1.0, 0.5, 0.2, 0.0))
-	gt.gradient = gr
-	glow.texture = gt
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.size = Vector2(vs.x * 1.3, vs.x * 1.3)
+	# a warm glow behind the offer, breathing slowly (drawn as soft rings, no texture, so every graphics card shows it the same)
+	var glow := FX.Glow.new()
+	glow.color = Color(1.0, 0.68, 0.28)
+	var gd := minf(minf(vs.x, vs.y) * 1.25, 1400.0)
+	glow.size = Vector2(gd, gd)
 	glow.position = Vector2(vs.x / 2, vs.y * 0.5) - glow.size / 2
 	glow.pivot_offset = glow.size / 2
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ov.add_child(glow)
 	var gl := glow.create_tween().set_loops()
 	gl.tween_property(glow, "scale", Vector2(1.12, 1.12), 1.6).set_trans(Tween.TRANS_SINE)
@@ -1653,21 +1644,16 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 	for i in panels.size():
 		var pn: Control = panels[i]
 		pn.pivot_offset = pn.size / 2
-		pn.modulate.a = 0.0
 		var y0 := pn.position.y
 		pn.position.y = y0 + 60
 		var tw := pn.create_tween()
 		tw.tween_interval(0.25 + 0.14 * i)
 		tw.tween_property(pn, "position:y", y0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(pn, "modulate:a", 1.0, 0.25)
 		# the edges keep shining while the choice waits
 		var sb2: StyleBoxFlat = pn.get_theme_stylebox("panel")
 		var pul := pn.create_tween().set_loops()
 		pul.tween_property(sb2, "shadow_size", 26, 0.9).set_trans(Tween.TRANS_SINE)
 		pul.tween_property(sb2, "shadow_size", 12, 0.9).set_trans(Tween.TRANS_SINE)
-	ov.modulate.a = 0.0
-	var fi := ov.create_tween()
-	fi.tween_property(ov, "modulate:a", 1.0, 0.3)
 	A.play("open")
 
 # ---------------- chests ----------------

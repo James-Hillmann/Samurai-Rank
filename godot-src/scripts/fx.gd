@@ -154,6 +154,20 @@ static func dojo_rain(host: Control) -> void:
 		rain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rain.drop()
 
+## A soft round glow drawn as faint rings: brightest in the middle, fading to nothing at the edge.
+class Glow extends Control:
+	var color := Color(1, 0.7, 0.3)
+	var peak := 0.42
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var r := minf(size.x, size.y) / 2
+		var n := 56
+		for i in n:
+			var k := 1.0 - float(i) / n
+			# each ring adds a little, so the middle builds up to the peak
+			draw_circle(size / 2, r * k, Color(color, peak / n * 1.6 * (1.0 - k * 0.35)))
+
 ## Sparks flying out from the middle of a node.
 class Burst extends Control:
 	var parts: Array = []
