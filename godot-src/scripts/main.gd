@@ -9,6 +9,7 @@ var pag_l: Control
 var pag_r: Control
 var tab := "q"
 var busy := false
+var _no_perk := false
 var spd := 1
 var gold_rt: RichTextLabel = null
 var cost_buttons: Array = []
@@ -455,7 +456,7 @@ func ui(msg := "") -> void:
 	if S == null:
 		hall()
 		return
-	if S["pend"] > 0:
+	if S["pend"] > 0 and not _no_perk:
 		perk_pick(msg)
 		return
 	var st := G.stats()
@@ -1176,33 +1177,20 @@ func perk_pick(msg: String) -> void:
 		S["pend"] = 0
 		ui(msg)
 		return
-	clear(true)
-	lbl(app, "Choose a kago", "H1")
-	lbl(app, "Level %d reward · %d pick%s left. Kago are blessings from the gods that last for this run. Gods you already follow offer theirs more often, and the right pairs unlock legendary kago." % [S["lvl"], S["pend"], "s" if S["pend"] > 1 else ""], "Mute")
-	for k in av:
-		var is_l: bool = D.LEGD.has(k)
-		var Pd: Dictionary = D.LEGD[k] if is_l else D.PK[k]
-		var gs: Array = Pd["g"] if is_l else [Pd["g"]]
-		var r := G.pk(k)
-		var c := card(null, UITheme.card_style(UITheme.CARD, UITheme.GOLD) if is_l else null)
-		var h := hrow(c)
-		var gods := []
-		for g in gs:
-			gods.append(G.col(D.GOD[g]["n"], D.GOD[g]["c"]))
-		var extra := ""
-		if not is_l and Pd["m"] > 1:
-			extra = " · " + ((D.RAR[r - 1] + " → " + D.RAR[mini(r, 4)]) if r else "New")
-		rt(h, "%s[b]%s[/b] %s\n%s" % ["[color=#9a7510][b]LEGENDARY[/b][/color]\n" if is_l else "", Pd["n"], mute(" + ".join(gods) + extra), Pd["d"]])
-		var key: String = k
-		btn(h, "Take", func():
-			var pc: float = float(S["hp"]) / G.stats()["hp"]
-			S["off"] = null
-			S["pk"][key] = G.pk(key) + 1
-			S["hp"] = maxi(1, roundi(pc * G.stats()["hp"]))
-			S["pend"] -= 1
-			G.save()
-			ui(msg)
-			to_top())
+	# the road (with the victory message) stays behind the glowing offer
+	_no_perk = true
+	ui(msg)
+	_no_perk = false
+	var head := "Level %d · %s" % [S["lvl"], ("%d picks left" % S["pend"]) if S["pend"] > 1 else "choose one kago"]
+	kago_popup(av, func(key: String):
+		var pc: float = float(S["hp"]) / G.stats()["hp"]
+		S["off"] = null
+		S["pk"][key] = G.pk(key) + 1
+		S["hp"] = maxi(1, roundi(pc * G.stats()["hp"]))
+		S["pend"] -= 1
+		G.save()
+		ui(msg)
+		to_top(), "The gods grant a blessing", head, false)
 
 # ---------------- customising ----------------
 func customize_screen() -> void:
@@ -1467,7 +1455,7 @@ const GOD_KJ := {"hach": "戦", "rai": "雷", "fuj": "風", "sus": "嵐", "ama":
 	"mag": "毒", "sui": "水", "kag": "火", "oya": "山"}
 
 ## A dark, glowing pop-up with three legendary kago stacked as shining panels; tapping one picks it.
-func kago_popup(offer: Array, on_pick: Callable) -> void:
+func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a blessing", sub := "Choose one kago to carry up the mountain", start := true) -> void:
 	var old := get_node_or_null("kago_popup")
 	if old:
 		old.queue_free()
@@ -1519,7 +1507,7 @@ func kago_popup(offer: Array, on_pick: Callable) -> void:
 	kj.add_theme_color_override("font_outline_color", Color(0.85, 0.45, 0.1, 0.55))
 	kj.add_theme_constant_override("outline_size", 22)
 	box.add_child(kj)
-	for t in [["The gods offer a blessing", 30, Color("#fff1d6")], ["Choose one kago to carry up the mountain", 18, Color("#d9bf98")]]:
+	for t in [[title, 30, Color("#fff1d6")], [sub, 18, Color("#d9bf98")]]:
 		var l := Label.new()
 		l.text = t[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1531,12 +1519,15 @@ func kago_popup(offer: Array, on_pick: Callable) -> void:
 	var picked := [false]
 	var panels := []
 	for k in offer:
-		var L: Dictionary = D.LEGD[k]
-		var gc := Color(D.GOD[L["g"][0]]["c"])
+		# a legendary kago (two gods, gold edge) or a plain one (one god, its rank)
+		var is_l: bool = D.LEGD.has(k)
+		var L: Dictionary = D.LEGD[k] if is_l else D.PK[k]
+		var gs: Array = L["g"] if is_l else [L["g"]]
+		var gc := Color(D.GOD[gs[0]]["c"])
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("#1d1210").lerp(gc, 0.12)
-		sb.border_color = gc.lightened(0.25)
-		sb.set_border_width_all(3)
+		sb.border_color = Color("#ffd977") if is_l else gc.lightened(0.25)
+		sb.set_border_width_all(4 if is_l else 3)
 		sb.set_corner_radius_all(12)
 		sb.shadow_color = Color(gc.lightened(0.2), 0.75)
 		sb.shadow_size = 14
@@ -1557,7 +1548,7 @@ func kago_popup(offer: Array, on_pick: Callable) -> void:
 		mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mk.alignment = BoxContainer.ALIGNMENT_CENTER
 		h.add_child(mk)
-		for gg in L["g"]:
+		for gg in gs:
 			var ml := Label.new()
 			ml.text = GOD_KJ.get(gg, "神")
 			ml.theme_type_variation = "Kanji"
@@ -1569,11 +1560,21 @@ func kago_popup(offer: Array, on_pick: Callable) -> void:
 			ml.custom_minimum_size.x = 56
 			mk.add_child(ml)
 		var gods := []
-		for gg in L["g"]:
+		for gg in gs:
 			gods.append("[color=%s]%s[/color]" % [Color(D.GOD[gg]["c"]).lightened(0.3).to_html(false), D.GOD[gg]["n"]])
-		var reqs := []
-		for r in L["req"]:
-			reqs.append(D.PK[r]["n"])
+		var foot := ""
+		if is_l:
+			var reqs := []
+			for r in L["req"]:
+				reqs.append(D.PK[r]["n"])
+			if start:
+				foot = "\n[color=#b9a688][i]Also starts you with %s.[/i][/color]" % " and ".join(reqs)
+		else:
+			var rk := G.pk(k)
+			var gline: String = D.GOD[gs[0]]["t"]
+			if L["m"] > 1:
+				gline += " · " + ((D.RAR[rk - 1] + " → " + D.RAR[mini(rk, 4)]) if rk else "New")
+			gods.append("[color=#b9a688]%s[/color]" % gline)
 		var tx := RichTextLabel.new()
 		tx.bbcode_enabled = true
 		tx.fit_content = true
@@ -1584,7 +1585,8 @@ func kago_popup(offer: Array, on_pick: Callable) -> void:
 		tx.add_theme_font_size_override("normal_font_size", 17)
 		tx.add_theme_font_size_override("bold_font_size", 24)
 		tx.add_theme_color_override("default_color", Color("#f3e6cf"))
-		tx.text = "[b][color=#ffd977]%s[/color][/b]\n%s\n%s\n[color=#b9a688][i]Also starts you with %s.[/i][/color]" % [L["n"], " + ".join(gods), L["d"], " and ".join(reqs)]
+		var gl_txt: String = " + ".join(gods) if is_l else gods[0] + " · " + gods[1]
+		tx.text = "%s[b][color=#ffd977]%s[/color][/b]\n%s\n%s%s" % ["" if start else ("[color=#ffd977][b]LEGENDARY[/b][/color]\n" if is_l else ""), L["n"], gl_txt, L["d"], foot]
 		h.add_child(tx)
 		panels.append(pn)
 		var key: String = k

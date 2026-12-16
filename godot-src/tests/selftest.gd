@@ -158,9 +158,25 @@ func run(main) -> void:
 	await wait(0.3)
 	await shot("after_fight")
 	if G.S != null and G.S["pend"] > 0:
+		await wait(1.3)
 		await shot("perk_pick")
-		press("Take")
-		await wait(0.1)
+		var pend0 = G.S["pend"]
+		var kp2 = m.get_node_or_null("kago_popup")
+		var pp = kp2.find_children("*", "PanelContainer", true, false) if kp2 else []
+		print("PERK popup panels ", pp.size())
+		if pp.is_empty(): errs.append("level-up kago pop-up missing")
+		else:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = true
+			ev.position = pp[0].get_global_transform_with_canvas().origin + pp[0].size * pp[0].get_global_transform_with_canvas().get_scale() / 2
+			Input.parse_input_event(ev)
+			var ev2 := ev.duplicate()
+			ev2.pressed = false
+			Input.parse_input_event(ev2)
+			await wait(1.4)
+			print("PERK picked pend ", pend0, " -> ", G.S["pend"])
+			if G.S["pend"] != pend0 - 1: errs.append("level-up kago tap did not take")
 	# chest
 	if G.S != null:
 		G.S["gold"] = 50000.0
@@ -400,7 +416,7 @@ func run(main) -> void:
 		G.S["pend"] = 1
 		G.S["off"] = ["plague", "venom", "pyre"]
 		m.perk_pick("")
-		await wait(0.3)
+		await wait(1.3)
 		await shot("kago_pick")
 		G.S["pend"] = 0
 		G.S["off"] = null
