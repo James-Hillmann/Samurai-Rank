@@ -16,6 +16,8 @@ var ticks := 0
 var _acc := 0.0
 var tex := {}
 
+## Inks the pixel sprite to sit with the painted art: softer colours on warm paper tones and a
+## dark brush outline. "hue" still turns the colours for rivals saved before this change.
 const HUE_SHADER := """
 shader_type canvas_item;
 uniform float hue = 0.0;
@@ -30,7 +32,20 @@ void fragment() {
 		vec3(0.213 + co * 0.787 - si * 0.213, 0.213 - co * 0.213 + si * 0.143, 0.213 - co * 0.213 - si * 0.787),
 		vec3(0.715 - co * 0.715 - si * 0.715, 0.715 + co * 0.285 + si * 0.140, 0.715 - co * 0.715 + si * 0.715),
 		vec3(0.072 - co * 0.072 + si * 0.928, 0.072 - co * 0.072 - si * 0.283, 0.072 + co * 0.928 + si * 0.072));
-	COLOR = vec4(clamp(m * c.rgb, 0.0, 1.0), c.a) * vcol;
+	vec3 rgb = clamp(m * c.rgb, 0.0, 1.0);
+	float l = dot(rgb, vec3(0.299, 0.587, 0.114));
+	rgb = mix(vec3(l), rgb, 0.7) * vec3(1.05, 0.97, 0.86);
+	// a dark ink line just outside the figure
+	vec2 px = TEXTURE_PIXEL_SIZE;
+	float n = 0.0;
+	n = max(n, texture(TEXTURE, UV + vec2(px.x, 0.0)).a);
+	n = max(n, texture(TEXTURE, UV - vec2(px.x, 0.0)).a);
+	n = max(n, texture(TEXTURE, UV + vec2(0.0, px.y)).a);
+	n = max(n, texture(TEXTURE, UV - vec2(0.0, px.y)).a);
+	vec4 ink = vec4(0.16, 0.08, 0.06, 0.85 * n);
+	vec4 o = mix(ink, vec4(rgb, 1.0), c.a);
+	o.a = max(c.a, ink.a);
+	COLOR = o * vcol;
 }
 """
 static var _shader: Shader
@@ -47,8 +62,8 @@ static func make(id: String, w: float, h := 0.0, flipped := false, stage := fals
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = not on_stage
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if hue != 0.0:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if true:
 		if _shader == null:
 			_shader = Shader.new()
 			_shader.code = HUE_SHADER

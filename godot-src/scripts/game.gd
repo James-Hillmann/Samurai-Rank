@@ -510,13 +510,12 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 		f["ti"] = D.BOSSD[bi]["ti"]
 		f["lk"] = D.BOSSD[bi]["lk"].duplicate()
 	else:
-		# a CraftPix pixel rival for this stretch of the climb
+		# people are painted samurai like the player, in their own colours and gear; only the
+		# yokai of the later stretches (tengu, kitsune) use the CraftPix sprites, inked to match
 		var k: String = pick(D.FBAND[clampi(int((s - 1) / D.BE), 0, 4)])
 		var F: Dictionary = D.FTR[k]
-		f["fid"] = k
-		if F.has("hu"):
-			f["hu"] = pick(D.FHUE)
 		if F.has("nm"):
+			f["fid"] = k
 			f["n"] = pick(F["nm"]) + " the " + F["n"]
 	var nw := 0 if b else (2 if s <= 7 else (1 if s <= 18 else rnd(0, 1)))
 	var ns := (2 if A >= 7 else 1) if b else (rnd(0, 1) if s <= 7 else (1 if s <= 18 else 2))

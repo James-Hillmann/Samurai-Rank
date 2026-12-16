@@ -68,7 +68,9 @@ func run(main) -> void:
 	for b in m.app.find_children("*", "Button", true, false):
 		if b.text == "Take":
 			takes.append(b)
-	takes[2].pressed.emit()
+	print("LEGEND offer shown ", takes.size() + 1)
+	if takes.size() + 1 != 3: errs.append("legend offer is not 3")
+	takes[1].pressed.emit()
 	await shot("legend_two")
 	press("Begin the climb")
 	print("LP ", G.S["lp"], " PK ", G.S["pk"], " lpm ", G.lpm())

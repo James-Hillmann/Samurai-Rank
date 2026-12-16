@@ -27,9 +27,15 @@ func _ready() -> void:
 	G.load_game()
 	spd = int(G.M.get("spd", 1))
 	if G.S != null and str(G.S.get("inf", "")) != "":
+		# the page closed or crashed mid-duel: the fight is broken off rather than ending the
+		# run, but it costs a third of your health so reloading is no free escape
 		var fn: String = G.S["inf"]
-		G.S["losses"] += 1
-		end_run(false, "", {"n": fn, "fled": true})
+		G.S["inf"] = ""
+		var mx: int = G.stats()["hp"]
+		G.S["hp"] = maxi(1, int(G.S["hp"]) - ceili(mx / 3.0))
+		G.S["ts"] = Time.get_unix_time_from_system()
+		G.save()
+		ui("The duel with %s was broken off when the game closed. You got away, but lost a third of your health." % fn)
 	elif G.S != null:
 		var dt := minf(Time.get_unix_time_from_system() - float(G.S["ts"]), 7200.0)
 		var g := G.gps() * dt
@@ -258,6 +264,10 @@ func to_top() -> void:
 	scroll.set_deferred("scroll_vertical", 0)
 
 func clear(top := false) -> void:
+	var amp := get_node_or_null("ambush_popup")
+	if amp:
+		amp.queue_free()
+		amp.name = "ambush_popup_gone"
 	gold_rt = null
 	_deco_n = 0
 	cost_buttons.clear()
@@ -1426,14 +1436,19 @@ func create_screen() -> void:
 	go.name = "go"
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
-func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = [], keep := false) -> void:
+func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = [], keep := false, offer: Array = []) -> void:
 	clear(not keep)
+	if offer.is_empty():
+		# each run the gods offer three legendary kago, drawn at random and in a random order
+		offer = D.LEGD.keys()
+		offer.shuffle()
+		offer = offer.slice(0, 3)
 	var n := sel.size()
 	hero_title(app, "加護", "Choose your kago")
-	lbl(app, "Kago are blessings from the gods. Start this run with up to %d legendary kago, plus the two kago each one is built on. Every legendary kago you take makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
+	lbl(app, "Kago are blessings from the gods. This run they offer these three legendary kago, drawn at random; take up to %d. Each one also gives you the two kago it is built on, and makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
 	var sc := card()
 	rt(sc, "[b]%s[/b]" % (("%d legendary kago · foes +%d%% health and attack" % [n, roundi(G.LPS * n * 100)]) if n else "No legendary kago · foes at normal strength"), 0, true)
-	for k in D.LEGD:
+	for k in offer:
 		var L: Dictionary = D.LEGD[k]
 		var on: bool = sel.has(k)
 		var c := card(null, UITheme.card_style(UITheme.CARD, UITheme.GOLD) if on else null)
@@ -1452,7 +1467,7 @@ func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Arra
 				s2.erase(key)
 			elif s2.size() < G.LPMAX:
 				s2.append(key)
-			legend_screen(nm, g, cls, lk, s2, true), "" if on else "AltButton", not on and n >= G.LPMAX)
+			legend_screen(nm, g, cls, lk, s2, true, offer), "" if on else "AltButton", not on and n >= G.LPMAX)
 	var go := btn(app, "Begin the climb" if n else "Begin without kago", func():
 		G.new_run(nm, g, cls, lk, sel)
 		tab = "q"
@@ -1909,6 +1924,11 @@ func fight(i: int) -> void:
 		guard += 1
 		await _hit((turn[0] + (1 if f.get("amb", 0) and G.rt_l("shi") == 0 else 0)) % 2 == 0, f, st, me, fo, tm, turn, note, bars)
 		turn[0] += 1
+	# bank the result the moment the duel is decided, so a page that reloads or crashes
+	# during the closing animation keeps the win
+	var won_msg := ""
+	if me["hp"] > 0:
+		won_msg = G.win_fight(me["hp"], f, st)
 	if bd:
 		await talk(stage, f, [bd["lose"] if me["hp"] > 0 else bd["win"]])
 	await nap(300)
@@ -1927,7 +1947,7 @@ func fight(i: int) -> void:
 		FX.flash(stage, Color(0.47, 0, 0, 0.5))
 	await get_tree().create_timer(1.2).timeout
 	busy = false
-	end_fight(me["hp"] > 0, me, f, st)
+	end_fight(me["hp"] > 0, me, f, st, won_msg)
 
 func _hit(is_me: bool, f: Dictionary, st: Dictionary, me: Dictionary, fo: Dictionary, tm: float, turn: Array, note: Callable, bars: Callable) -> void:
 	var stage := fight_stage
@@ -2203,7 +2223,7 @@ func _hop(fig: Control) -> void:
 	tw.tween_property(fig, "position:y", b.y - 0.08 * fig.size.y, 0.27)
 	tw.tween_property(fig, "position:y", b.y, 0.28)
 
-func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary) -> void:
+func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary, msg := "") -> void:
 	var S = G.S
 	S["rest"] = 1
 	S["inf"] = ""
@@ -2211,7 +2231,8 @@ func end_fight(won: bool, me: Dictionary, f: Dictionary, st: Dictionary) -> void
 		S["losses"] += 1
 		end_run(false, "", f)
 		return
-	var msg := G.win_fight(me["hp"], f, st)
+	if msg == "":
+		msg = G.win_fight(me["hp"], f, st)
 	var fin := func():
 		if G.S["st"] > D.NS:
 			end_run(true, msg)
