@@ -237,8 +237,9 @@ def effects():
             y[i] = v1
         return y
 
-    def slash(sec=0.34, f0=6500, f1=1400, peak=0.42, body=0.35, low=1.0):
-        """Smooth sword slash: a rising and falling whoosh of filtered air, then a soft cut. No ringing metal."""
+    def slash(sec=0.34, f0=6500, f1=1400, peak=0.42, body=0.35, low=1.0, edge=1.0, edge_f=1.0):
+        """Sword slash: a whoosh of filtered air, the blade's crisp bite and steel hiss, then a soft cut.
+        No long ringing metal (he heard the old metal hits as clanking bells)."""
         n = int(sec * SR)
         t = t_of(sec)
         p = peak * sec
@@ -252,13 +253,23 @@ def effects():
         cut = (np.sin(2 * np.pi * (95 * low) * tt) * np.exp(-tt / 0.03) * 0.6
                + lowpass(rng.normal(0, 1, k), 900) * np.exp(-tt / 0.018) * 0.5)
         mix_into(x, cut * body, p, wrap=False)
+        # the blade itself, so it slices and isn't only wind: a crisp bite as the edge meets,
+        # then a bright steel hiss that rises and fades fast (narrow noise, not a ringing bell)
+        x *= 0.85
+        k = int(0.16 * SR)
+        tt = t_of(k / SR)
+        bite = highpass(rng.normal(0, 1, k), 2500) * np.exp(-tt / 0.012) * 0.9
+        hiss = sweep(rng.normal(0, 1, k), 3000 * edge_f, 8000 * edge_f, 4.0)
+        hiss *= np.minimum(1, tt / 0.004) * np.exp(-tt / 0.07) * 2.4
+        sing = (np.sin(2 * np.pi * 3170 * edge_f * tt) * 0.5 + np.sin(2 * np.pi * 4730 * edge_f * tt) * 0.35) * np.exp(-tt / 0.03) * 0.18
+        mix_into(x, (bite + hiss + sing) * edge, max(0.0, p - 0.012), wrap=False)
         return lowpass(x, 9000)
 
     write_wav("hit", slash(), 0.7)
-    write_wav("hurt", slash(0.36, 4800, 900, 0.45, 0.6, 0.8), 0.7)
+    write_wav("hurt", slash(0.36, 4800, 900, 0.45, 0.6, 0.8, 0.8, 0.85), 0.7)
     sec = 0.6
-    crit = slash(sec, 8000, 1100, 0.3, 0.2)
-    crit = crit + later(slash(0.42, 7000, 900, 0.35, 0.8, 0.75), 0.13, len(crit)) * 1.1
+    crit = slash(sec, 8000, 1100, 0.3, 0.2, 1.0, 1.0, 1.1)
+    crit = crit + later(slash(0.42, 7000, 900, 0.35, 0.8, 0.75, 1.2, 0.95), 0.13, len(crit)) * 1.1
     write_wav("crit", crit, 0.85)
 
     # dodge: short air swish

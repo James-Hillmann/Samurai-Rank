@@ -52,4 +52,12 @@ Progress is saved in the browser's local storage, so it stays on the device and 
 
 ## Credits
 
-Samurai sprite art: ByteBox.
+Samurai Rank is a game by Prisinisim.
+
+- Samurai character art: "Samurai Character" by [ByteBox](https://bytebox.itch.io/samurai-character).
+- Rival and yokai art: "Free Samurai Pixel Art Sprite Sheets" and "Free Yokai Pixel Art Character Sprites" by [CraftPix.net](https://craftpix.net/).
+- Music and sound effects: original, made for Samurai Rank.
+- Fonts: Shippori Mincho and Noto Serif, under the SIL Open Font License 1.1.
+- Made with [Godot Engine](https://godotengine.org) (MIT licence).
+
+The in-game menu has the full credits and the engine licence.

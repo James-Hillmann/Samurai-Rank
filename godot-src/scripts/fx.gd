@@ -186,7 +186,13 @@ class Burst extends Control:
 			draw_circle(pos, r * 2.2, Color(p["c"], 0.25 * (1 - k)))
 			draw_circle(pos, r, Color(p["c"], 1 - k))
 
+## Visual settings from the menu (kept in G.M, on unless turned off).
+static func on(key: String) -> bool:
+	return int(G.M.get(key, 1)) == 1
+
 static func burst(host: Control, c: Color, n: int) -> void:
+	if not on("vsp"):
+		return
 	var b := Burst.new()
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i in n:
@@ -219,6 +225,8 @@ static func num(host: Control, t: String, c: Color, big := false) -> void:
 
 ## A coloured flash over a node.
 static func flash(host: Control, c: Color, dur := 0.5) -> void:
+	if not on("vfl"):
+		return
 	var r := ColorRect.new()
 	r.color = c
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -232,6 +240,8 @@ static func flash(host: Control, c: Color, dur := 0.5) -> void:
 
 ## Shakes a node about its place.
 static func quake(n: Control) -> void:
+	if not on("vsh"):
+		return
 	var p := n.position
 	var tw := n.create_tween()
 	for o in [Vector2(-7, 3), Vector2(7, -3), Vector2(-4, 2), Vector2(3, -1), Vector2.ZERO]:
@@ -471,6 +481,33 @@ static func glow_texture(c: Color) -> GradientTexture2D:
 	return t
 
 ## The temple roof edge and red lantern at the top of the page.
+## The round lacquer menu button in the top corner: three gold bars in a gold ring.
+class MenuIcon extends Button:
+	func _init() -> void:
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(58, 58)
+		size = Vector2(58, 58)
+		tooltip_text = "Menu"
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		button_down.connect(queue_redraw)
+		button_up.connect(queue_redraw)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+	func _draw() -> void:
+		var c := size / 2
+		var r := minf(size.x, size.y) / 2 - 2
+		var down := is_pressed() or button_pressed
+		draw_circle(c + Vector2(0, 3), r, Color(0, 0, 0, 0.3))
+		draw_circle(c, r, Color("#5a0f0c") if down else (Color("#8a1a14") if is_hovered() else Color("#7a1512")))
+		draw_arc(c, r - 1.5, 0, TAU, 48, Color("#c9a227"), 3.0, true)
+		draw_arc(c, r - 6, 0, TAU, 48, Color("#c9a227", 0.35), 1.0, true)
+		for i in 3:
+			var y := c.y + (i - 1) * 9.0
+			draw_line(Vector2(c.x - 12, y), Vector2(c.x + 12, y), Color("#f3d77a"), 3.2, true)
+
 class Header extends Control:
 	func _draw() -> void:
 		var w := size.x

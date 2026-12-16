@@ -91,6 +91,11 @@ var _t_pos := 0.0
 var _t_last := 0
 
 func _input(e: InputEvent) -> void:
+	if get_node_or_null("menu") != null:
+		# the menu is open: the page behind it stays still
+		_t_id = -1
+		_t_drag = false
+		return
 	if e is InputEventMouseButton and e.pressed and scroll != null and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		if get_node_or_null("word") == null:
 			_t_vel = 0.0
@@ -256,6 +261,31 @@ func _build_frame() -> void:
 	hd.custom_minimum_size = Vector2(0, 166)
 	hd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hd)
+	# the menu button sits in the top right corner of the header, under the roof
+	var mb := FX.MenuIcon.new()
+	mb.name = "menu_button"
+	mb.anchor_left = 1
+	mb.anchor_right = 1
+	mb.offset_left = -84
+	mb.offset_right = -26
+	mb.offset_top = 58
+	mb.offset_bottom = 116
+	mb.pressed.connect(func(): menu())
+	hd.add_child(mb)
+	var mt := Label.new()
+	mt.text = "Menu"
+	mt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mt.add_theme_font_override("font", UITheme.bold)
+	mt.add_theme_font_size_override("font_size", 14)
+	mt.add_theme_color_override("font_color", Color("#7a1512"))
+	mt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mt.anchor_left = 1
+	mt.anchor_right = 1
+	mt.offset_left = -94
+	mt.offset_right = -16
+	mt.offset_top = 118
+	mt.offset_bottom = 138
+	hd.add_child(mt)
 	var mg := MarginContainer.new()
 	for k in ["margin_left", "margin_right"]:
 		mg.add_theme_constant_override(k, 20)
@@ -644,7 +674,7 @@ func ambush_popup() -> void:
 	ov.size = vs
 	add_child(ov)
 	var wash := ColorRect.new()
-	wash.color = Color(0.9, 0.05, 0.03)
+	wash.color = Color(0.9, 0.05, 0.03) if FX.on("vfl") else Color(0.32, 0.02, 0.02)
 	wash.size = vs
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ov.add_child(wash)
@@ -1122,40 +1152,8 @@ func tab_h() -> void:
 		v.add_theme_font_override("font", UITheme.bold)
 		gr.add_child(v)
 	perk_cards()
-	sound_card()
 	var rc := card()
 	sect(rc, "This run", "旅", "Wins %d · Defeats %d · Ascension %d · Honor banked %d%s" % [S["wins"], S["losses"], S["asc"], G.M["honor"], G.lp_txt()])
-	var rtb := Button.new()
-	rtb.text = "Retire this run"
-	rtb.theme_type_variation = "AltButton"
-	rtb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rtb.pressed.connect(func():
-		if rtb.has_meta("c"):
-			end_run(false, "You retired from the path.")
-		else:
-			rtb.set_meta("c", 1)
-			rtb.text = "Tap again to end this run")
-	rc.add_child(rtb)
-
-## Music and sound effects on or off, kept between visits.
-func sound_card() -> void:
-	var c := card()
-	sect(c, "Sound", "音", "Music and sound effects, all made for this game.")
-	var f := flow(c)
-	var mb := btn(f, "", func(): pass, "AltOn" if A.mus_on() else "AltButton")
-	var sb := btn(f, "", func(): pass, "AltOn" if A.sfx_on() else "AltButton")
-	var paint := func():
-		mb.text = "Music: On" if A.mus_on() else "Music: Off"
-		sb.text = "Sound effects: On" if A.sfx_on() else "Sound effects: Off"
-		mb.theme_type_variation = "AltOn" if A.mus_on() else "AltButton"
-		sb.theme_type_variation = "AltOn" if A.sfx_on() else "AltButton"
-	paint.call()
-	mb.pressed.connect(func():
-		A.set_music(not A.mus_on())
-		paint.call())
-	sb.pressed.connect(func():
-		A.set_sfx(not A.sfx_on())
-		paint.call())
 
 func perk_cards() -> void:
 	var own := false
@@ -1392,7 +1390,6 @@ func hall(msg := "", keep := false) -> void:
 	for i in a:
 		mods.append("• A%d: %s" % [i + 1, D.ASC[i]])
 	lbl(ac, "\n".join(mods) if mods.size() else "• No modifiers", "Mute")
-	sound_card()
 	if keep:
 		_hold_scroll(sv)
 
@@ -1688,8 +1685,14 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		pul.tween_property(sb2, "shadow_size", 26, 0.9).set_trans(Tween.TRANS_SINE)
 		pul.tween_property(sb2, "shadow_size", 12, 0.9).set_trans(Tween.TRANS_SINE)
 	# measure and place the offer again once everything has slid in, in case the text settled late
+	# (timers that live on the pop-up, so they go away with it)
 	for t in [1.2, 2.5]:
-		get_tree().create_timer(t).timeout.connect(refit)
+		var tm := Timer.new()
+		tm.one_shot = true
+		tm.wait_time = t
+		tm.autostart = true
+		tm.timeout.connect(refit)
+		ov.add_child(tm)
 	A.play("open")
 
 # ---------------- chests ----------------
@@ -2777,3 +2780,238 @@ func _phone_text(le: LineEdit, ask: String) -> void:
 				le.text = v.strip_edges().left(le.max_length)
 				le.text_changed.emit(le.text)
 			le.accept_event())
+
+# ---------------- the menu: settings, the run, credits ----------------
+const GAME_BY := "Prisinisim"
+
+## Opens the menu over the page. page is "main" or "credits".
+func menu(page := "main") -> void:
+	var old := get_node_or_null("menu")
+	if old:
+		old.queue_free()
+		old.name = "menu_gone"
+	var vs := get_viewport_rect().size
+	var ov := Control.new()
+	ov.name = "menu"
+	ov.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov.z_index = 60
+	ov.size = vs
+	add_child(ov)
+	var dark := ColorRect.new()
+	dark.color = Color(0.05, 0.02, 0.02, 0.86)
+	dark.size = vs
+	dark.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov.add_child(dark)
+	var close := func():
+		if is_instance_valid(ov):
+			G.save()
+			ov.queue_free()
+			ov.name = "menu_gone"
+	# a tap on the dark around the menu closes it
+	dark.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			close.call())
+	var w := minf(vs.x - 28, COL_W - 28)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	box.custom_minimum_size.x = w
+	ov.add_child(box)
+	if page == "credits":
+		_menu_credits(box)
+	elif page == "license":
+		_menu_license(box, w)
+	else:
+		_menu_main(box, close)
+	var row := hrow(box, 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var alts := []
+	if page == "credits":
+		alts.append(btn(row, "Back", func(): menu("main"), "AltButton"))
+		alts.append(btn(row, "Engine licence", func(): menu("license"), "AltButton"))
+	elif page == "license":
+		alts.append(btn(row, "Back", func(): menu("credits"), "AltButton"))
+	else:
+		alts.append(btn(row, "Credits", func(): menu("credits"), "AltButton"))
+	for ab in alts:
+		# light words, to read on the dark backdrop
+		ab.add_theme_color_override("font_color", Color("#f3e6c8"))
+		ab.add_theme_color_override("font_hover_color", Color("#ffffff"))
+		ab.add_theme_color_override("font_pressed_color", Color("#ffe2a0"))
+	btn(row, "Close", close)
+	# place it in the middle once its size has settled, shrinking it on a short screen
+	var fit := func():
+		if not is_instance_valid(ov):
+			return
+		var v2 := get_viewport_rect().size
+		ov.size = v2
+		dark.size = v2
+		box.reset_size()
+		var bs := box.size
+		var sc := minf(1.0, (v2.y - 32) / maxf(bs.y, 1.0))
+		box.scale = Vector2(sc, sc)
+		box.position = Vector2((v2.x - bs.x * sc) / 2, maxf(16, (v2.y - bs.y * sc) / 2))
+	box.modulate.a = 0.0
+	var last := Vector2(-1, -1)
+	var steady := 0
+	for _f in 30:
+		await get_tree().process_frame
+		if not is_instance_valid(ov):
+			return
+		box.reset_size()
+		if box.size.is_equal_approx(last):
+			steady += 1
+			if steady >= 2:
+				break
+		else:
+			steady = 0
+		last = box.size
+	fit.call()
+	box.modulate.a = 1.0
+	var refit := func():
+		if is_instance_valid(ov):
+			fit.call()
+	get_viewport().size_changed.connect(refit, CONNECT_DEFERRED)
+	ov.tree_exiting.connect(func(): get_viewport().size_changed.disconnect(refit))
+
+## An on/off switch row: the label on the left, the switch on the right.
+func _menu_switch(parent: Control, title: String, desc: String, is_on: Callable, flip: Callable) -> void:
+	var r := hrow(parent, 10)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_theme_constant_override("separation", 0)
+	r.add_child(tv)
+	lbl(tv, title)
+	if desc != "":
+		lbl(tv, desc, "Mute")
+	var b := btn(r, "", func(): pass)
+	b.custom_minimum_size.x = 76
+	var paint := func():
+		var o: bool = is_on.call()
+		b.text = "On" if o else "Off"
+		b.theme_type_variation = "AltOn" if o else "AltButton"
+	paint.call()
+	b.pressed.connect(func():
+		flip.call()
+		paint.call())
+
+## A volume slider row, 0 to 100.
+func _menu_slider(parent: Control, title: String, v: float, on_change: Callable) -> HSlider:
+	var r := hrow(parent, 10)
+	var l := lbl(r, title, "Mute")
+	l.custom_minimum_size.x = 70
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 5
+	sl.value = roundf(v * 100)
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.custom_minimum_size.y = 36
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#d8c7a6")
+	track.set_corner_radius_all(4)
+	track.content_margin_top = 4
+	track.content_margin_bottom = 4
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("#7a1512")
+	fill.set_corner_radius_all(4)
+	fill.content_margin_top = 4
+	fill.content_margin_bottom = 4
+	sl.add_theme_stylebox_override("slider", track)
+	sl.add_theme_stylebox_override("grabber_area", fill)
+	sl.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var knob := _knob_texture()
+	sl.add_theme_icon_override("grabber", knob)
+	sl.add_theme_icon_override("grabber_highlight", knob)
+	r.add_child(sl)
+	var pc := lbl(r, "%d%%" % int(sl.value), "Mute")
+	pc.custom_minimum_size.x = 48
+	pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.value_changed.connect(func(x):
+		pc.text = "%d%%" % int(x)
+		on_change.call(x / 100.0))
+	return sl
+
+var _knob: ImageTexture = null
+func _knob_texture() -> ImageTexture:
+	if _knob:
+		return _knob
+	var n := 26
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n / 2.0 - 0.5, n / 2.0 - 0.5)
+	for y in n:
+		for x in n:
+			var d := Vector2(x, y).distance_to(c)
+			var a := clampf(n / 2.0 - 0.5 - d, 0.0, 1.0)
+			var col := Color("#c9a227") if d > n / 2.0 - 4.0 else Color("#7a1512")
+			img.set_pixel(x, y, Color(col, a))
+	_knob = ImageTexture.create_from_image(img)
+	return _knob
+
+func _menu_main(box: VBoxContainer, close: Callable) -> void:
+	var kj := lbl(box, "品書", "Kanji", true)
+	kj.add_theme_font_size_override("font_size", 56)
+	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
+	var tl := lbl(box, "Menu", "H1", true)
+	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+	# sound
+	var sc := card(box)
+	sect(sc, "Sound", "音", "Music and sound effects, all made for this game.")
+	_menu_switch(sc, "Music", "", A.mus_on, func(): A.set_music(not A.mus_on()))
+	_menu_slider(sc, "Volume", A.mvol(), A.set_mvol)
+	line(sc)
+	_menu_switch(sc, "Sound effects", "", A.sfx_on, func(): A.set_sfx(not A.sfx_on()))
+	_menu_slider(sc, "Volume", A.svol(), func(x):
+		A.set_svol(x)
+		A.play("click", 1.0, 0.0, 0.08))
+	# visuals
+	var vc := card(box)
+	sect(vc, "Visuals", "彩", "Turn off effects you find too busy.")
+	for o in [["vfl", "Screen flashes", "Bright flashes on big hits and rare finds"], ["vsh", "Screen shake", "The fight shakes on heavy blows"], ["vsp", "Sparks", "Bursts of sparks on hits, chests and picks"]]:
+		var key: String = o[0]
+		_menu_switch(vc, o[1], o[2], func(): return FX.on(key), func():
+			G.M[key] = 0 if FX.on(key) else 1
+			G.save())
+	# the run
+	if G.S != null:
+		var rc := card(box)
+		sect(rc, "This run", "旅", "Stage %d of %d. Ending the run keeps the Honor you have banked." % [G.S["st"], D.NS])
+		var eb := btn(rc, "End this run", func(): pass, "AltButton", busy)
+		eb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if busy:
+			lbl(rc, "Finish this duel first.", "Mute")
+		eb.pressed.connect(func():
+			if eb.has_meta("c"):
+				close.call()
+				end_run(false, "You retired from the path.")
+			else:
+				eb.set_meta("c", 1)
+				eb.text = "Tap again to end this run")
+
+func _menu_credits(box: VBoxContainer) -> void:
+	var kj := lbl(box, "謝辞", "Kanji", true)
+	kj.add_theme_font_size_override("font_size", 56)
+	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
+	var tl := lbl(box, "Credits", "H1", true)
+	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+	var c := card(box)
+	var t := "[center][font_size=26][b]Samurai Rank[/b][/font_size]\nA game by [b]%s[/b][/center]\n\n" % GAME_BY
+	t += "[b]Samurai character art[/b]\n“Samurai Character” by [url=https://bytebox.itch.io/samurai-character]ByteBox[/url]\n\n"
+	t += "[b]Rival and yokai art[/b]\n“Free Samurai Pixel Art Sprite Sheets” and “Free Yokai Pixel Art Character Sprites” by [url=https://craftpix.net/]CraftPix.net[/url]\n\n"
+	t += "[b]Music and sound[/b]\nOriginal music and sound effects made for Samurai Rank\n\n"
+	t += "[b]Fonts[/b]\nShippori Mincho, © The Shippori Mincho Project Authors, and Noto Serif, © The Noto Project Authors, both under the SIL Open Font License 1.1\n\n"
+	t += "[b]Engine[/b]\nMade with [url=https://godotengine.org]Godot Engine[/url]"
+	var r := rt(c, t)
+	r.meta_underlined = true
+	r.meta_clicked.connect(func(m): OS.shell_open(str(m)))
+
+## The licence notice Godot Engine asks every game made with it to include.
+func _menu_license(box: VBoxContainer, w: float) -> void:
+	var tl := lbl(box, "Engine licence", "H1", true)
+	tl.add_theme_color_override("font_color", Color("#fff1d6"))
+	var lc := card(box)
+	var lic := "This game uses Godot Engine, available under the following license:\n\nCopyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nPortions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."
+	var lr := rt(lc, "[font_size=13][color=#6b5f50]%s[/color][/font_size]" % lic)
+	lr.custom_minimum_size.x = w - 40
