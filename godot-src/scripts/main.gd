@@ -1603,6 +1603,8 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		tx.fit_content = true
 		tx.scroll_active = false
 		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# a fixed width from the start, so the text never wraps letter by letter before the layout settles
+		tx.custom_minimum_size.x = w - 28 - 56 - 14 - (8 if is_l else 6)
 		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tx.add_theme_font_override("bold_font", UITheme.bold)
 		tx.add_theme_font_size_override("normal_font_size", 17)
@@ -1632,15 +1634,42 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 				ov.queue_free()
 				ov.name = "kago_popup_gone"
 				on_pick.call(key)))
-	# lay the offer out in the middle of the screen, shrinking it on a short screen
-	await get_tree().process_frame
-	if not is_instance_valid(ov):
-		return
-	box.reset_size()
-	var bs := box.size
-	var sc := minf(1.0, (vs.y - 40) / bs.y)
-	box.scale = Vector2(sc, sc)
-	box.position = Vector2((vs.x - bs.x * sc) / 2, maxf(20, (vs.y - bs.y * sc) / 2))
+	# lay the offer out in the middle of the screen, shrinking it on a short screen.
+	# Wait until the boxes stop changing size: on some computers the text takes a few frames to settle,
+	# and measuring too early made the whole offer tiny and piled up at the top.
+	var fit := func():
+		if not is_instance_valid(ov):
+			return
+		var v2 := get_viewport_rect().size
+		ov.size = v2
+		dark.size = v2
+		glow.position = Vector2(v2.x / 2, v2.y * 0.5) - glow.size / 2
+		box.reset_size()
+		var bs := box.size
+		var sc := minf(1.0, (v2.y - 40) / maxf(bs.y, 1.0))
+		box.scale = Vector2(sc, sc)
+		box.position = Vector2((v2.x - bs.x * sc) / 2, maxf(20, (v2.y - bs.y * sc) / 2))
+	var last := Vector2(-1, -1)
+	var steady := 0
+	for _f in 30:
+		await get_tree().process_frame
+		if not is_instance_valid(ov):
+			return
+		box.reset_size()
+		if box.size.is_equal_approx(last):
+			steady += 1
+			if steady >= 2:
+				break
+		else:
+			steady = 0
+		last = box.size
+	fit.call()
+	var refit := func():
+		if is_instance_valid(ov):
+			box.queue_sort()
+			fit.call()
+	get_viewport().size_changed.connect(refit, CONNECT_DEFERRED)
+	ov.tree_exiting.connect(func(): get_viewport().size_changed.disconnect(refit))
 	for i in panels.size():
 		var pn: Control = panels[i]
 		pn.pivot_offset = pn.size / 2
@@ -1649,11 +1678,18 @@ func kago_popup(offer: Array, on_pick: Callable, title := "The gods offer a bles
 		var tw := pn.create_tween()
 		tw.tween_interval(0.25 + 0.14 * i)
 		tw.tween_property(pn, "position:y", y0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		# once in place, let the column settle every box exactly where it belongs
+		tw.tween_callback(func():
+			if is_instance_valid(box):
+				box.queue_sort())
 		# the edges keep shining while the choice waits
 		var sb2: StyleBoxFlat = pn.get_theme_stylebox("panel")
 		var pul := pn.create_tween().set_loops()
 		pul.tween_property(sb2, "shadow_size", 26, 0.9).set_trans(Tween.TRANS_SINE)
 		pul.tween_property(sb2, "shadow_size", 12, 0.9).set_trans(Tween.TRANS_SINE)
+	# measure and place the offer again once everything has slid in, in case the text settled late
+	for t in [1.2, 2.5]:
+		get_tree().create_timer(t).timeout.connect(refit)
 	A.play("open")
 
 # ---------------- chests ----------------
