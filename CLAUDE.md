@@ -84,4 +84,5 @@ Files, in load order:
 
 - Hall of Honor: buying with Honor or picking an ascension calls `hall(msg, true)`, which keeps the scroll place (`_hold_scroll`) and the same start-button words (`_hall_goq`).
 - Fight hits (hit, hurt, crit) are smooth sword slashes made by `slash()` in tools/make_sounds.py (filtered air sweep plus a soft cut), not metal clanks; he asked for "smooth and silky sword slashes".
+- Dojo Train button drops spinning mon coins and maple leaves (`FX.dojo_rain`, one `DojoRain` node named dojo_rain on main, capped at about 70 pieces).
 - Web sound: export_presets.cfg head_include also wakes sound on the first tap (tracks every AudioContext and resumes it, plays a silent looping audio element and sets `navigator.audioSession.type = 'playback'` so iPhones play sound with the silent switch on).

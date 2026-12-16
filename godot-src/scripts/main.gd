@@ -865,10 +865,14 @@ func tab_d() -> void:
 	var S = G.S
 	var c := card()
 	sect(c, "Dojo", "道", "Tap to train for gold. Your students earn while you fight.")
+	var tbh := []
 	var tb := btn(c, "Train · +%s gold" % G.f2(G.tap_gold()), func():
 		S["gold"] += G.tap_gold()
 		A.play("coin", randf_range(0.95, 1.12), 0.0, 0.05)
+		if tbh.size() and is_instance_valid(tbh[0]):
+			FX.dojo_rain(self, tbh[0], randi_range(2, 3))
 		upd(), "BigButton")
+	tbh.append(tb)
 	tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tb.button_down.connect(func(): tb.scale = Vector2(0.97, 0.97))
 	tb.button_up.connect(func(): tb.scale = Vector2.ONE)

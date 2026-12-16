@@ -77,6 +77,87 @@ static func slash(host: Control, c: Color, ang: float, big := false) -> void:
 	tw.tween_method(s._set_a, 1.0, 0.0, 0.29)
 	tw.tween_callback(s.queue_free)
 
+## Mon coins and maple leaves that tumble out of the dojo's Train button. One node for the whole screen.
+class DojoRain extends Control:
+	var parts: Array = []
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+	func drop(from: Rect2, coins: int, leaf: bool) -> void:
+		var c0 := from.position + from.size * Vector2(0.5, 0.35)
+		for i in coins:
+			if parts.size() > 70:
+				parts.pop_front()
+			parts.append({"k": 0, "p": c0 + Vector2(randf_range(-from.size.x * 0.25, from.size.x * 0.25), 0),
+				"v": Vector2(randf_range(-150, 150), randf_range(-430, -250)), "t": 0.0, "life": randf_range(1.1, 1.5),
+				"spin": randf_range(7, 12), "ph": randf() * TAU, "r": randf_range(7.5, 10.0)})
+		if leaf:
+			var top := from.position.y - randf_range(30, 160)
+			parts.append({"k": 1, "p": Vector2(from.position.x + randf() * from.size.x, top), "v": Vector2(randf_range(-30, 30), randf_range(40, 70)),
+				"t": 0.0, "life": randf_range(2.6, 3.4), "spin": randf_range(1.6, 2.6), "ph": randf() * TAU, "r": randf_range(9, 13),
+				"c": [Color("#c8362a"), Color("#d96a1e"), Color("#e0a12b"), Color("#a8322c")].pick_random()})
+		set_process(true)
+	func _process(d: float) -> void:
+		var keep: Array = []
+		for p in parts:
+			p["t"] += d
+			if p["t"] >= p["life"]:
+				continue
+			if p["k"] == 0:
+				p["v"].y += 1100.0 * d
+				p["v"].x *= 1.0 - 0.8 * d
+			else:
+				p["v"].x = sin(p["t"] * p["spin"] + p["ph"]) * 70.0
+			p["p"] += p["v"] * d
+			keep.append(p)
+		parts = keep
+		queue_redraw()
+		if parts.is_empty():
+			set_process(false)
+	func _draw() -> void:
+		for p in parts:
+			var a := clampf((p["life"] - p["t"]) / 0.35, 0, 1) * clampf(p["t"] / 0.06, 0, 1)
+			var pos: Vector2 = p["p"]
+			var r: float = p["r"]
+			if p["k"] == 0:
+				# a square-holed mon coin turning in the air
+				var w := absf(cos(p["t"] * p["spin"] + p["ph"]))
+				draw_set_transform(pos, 0.0, Vector2(maxf(w, 0.12), 1.0))
+				draw_circle(Vector2.ZERO, r + 1.5, Color(0.36, 0.22, 0.05, a))
+				draw_circle(Vector2.ZERO, r, Color(0.93, 0.72, 0.22, a))
+				draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.35, Color(1, 0.93, 0.6, 0.55 * a))
+				var h := r * 0.32
+				draw_rect(Rect2(-h, -h, h * 2, h * 2), Color(0.36, 0.22, 0.05, a))
+				draw_set_transform(Vector2.ZERO)
+			else:
+				# a maple leaf, drifting and turning
+				var ang: float = sin(p["t"] * p["spin"] + p["ph"]) * 0.9 + p["ph"]
+				draw_set_transform(pos, ang, Vector2.ONE)
+				var c: Color = p["c"]
+				c.a = a
+				var pts := PackedVector2Array()
+				for i in 10:
+					var th := -PI / 2 + i * TAU / 10.0
+					var rr := r if i % 2 == 0 else r * 0.45
+					if i == 4 or i == 6:
+						rr = r * 0.7
+					pts.append(Vector2(cos(th), sin(th)) * rr)
+				draw_colored_polygon(pts, c)
+				draw_line(Vector2.ZERO, Vector2(0, r * 1.25), Color(c.darkened(0.4), a), 1.5)
+				draw_set_transform(Vector2.ZERO)
+
+static func dojo_rain(host: Control, btn: Control, coins := 2) -> void:
+	var rain: DojoRain = host.get_node_or_null("dojo_rain")
+	if rain == null:
+		rain = DojoRain.new()
+		rain.name = "dojo_rain"
+		rain.z_index = 40
+		host.add_child(rain)
+		rain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var inv := rain.get_global_transform().affine_inverse()
+	var g := btn.get_global_rect()
+	rain.drop(Rect2(inv * g.position, g.size), coins, randf() < 0.45)
+
 ## Sparks flying out from the middle of a node.
 class Burst extends Control:
 	var parts: Array = []
