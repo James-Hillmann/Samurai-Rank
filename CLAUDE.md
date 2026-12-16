@@ -77,5 +77,6 @@ Files, in load order:
 - **UI.** Screens are built as HTML strings and written into `#app`. Each tab function returns `[html, bind]`, where `bind` attaches the click handlers after the HTML is on the page.
 
 - Rivals: people (ashigaru, archers, banner captains) are painted SamuraiView figures; only yokai (tengu, kitsune) use CraftPix sprites, drawn through SpriteView's ink shader (softer colours, dark outline, linear filter).
-- Legendary kago: legend_screen offers 3 random legendaries per run (offer array passed through its toggles).
-- Fights bank a win (G.win_fight) as soon as the foe falls, before the closing animation. A reload mid-fight (S["inf"] set) no longer ends the run: main._ready breaks the duel off and takes a third of max health.
+- Legendary kago: legend_screen offers 3 random legendaries per run; the player chooses exactly one and the run starts (LPMAX 1, LPS 0, no foe penalty).
+- Fights bank a win (G.win_fight) as soon as the foe falls, before the closing animation. A reload mid-fight (S["inf"] set) restarts the same duel: main._ready clears inf, shows the road and calls _restart_duel on the rival with that name (health as it was before the fight).
+- Difficulty: D.HARD (2.24) multiplies every foe's health and attack in G.mk, easing in over stages 1-3 (half the extra at stage 1). Liam asked for about 5x harder on Dec 15.

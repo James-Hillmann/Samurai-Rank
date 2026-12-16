@@ -62,17 +62,15 @@ func run(main) -> void:
 	await shot("create_scrolled")
 	press("Begin the climb")
 	await shot("legend_none")
-	press("Take")
-	await wait(0.05)
 	var takes = []
 	for b in m.app.find_children("*", "Button", true, false):
-		if b.text == "Take":
+		if b.text == "Choose":
 			takes.append(b)
-	print("LEGEND offer shown ", takes.size() + 1)
-	if takes.size() + 1 != 3: errs.append("legend offer is not 3")
+	print("LEGEND offer shown ", takes.size())
+	if takes.size() != 3: errs.append("legend offer is not 3")
 	takes[1].pressed.emit()
-	await shot("legend_two")
-	press("Begin the climb")
+	await wait(0.1)
+	if G.S == null or G.S["lp"].size() != 1: errs.append("legend pick did not start a run with one kago")
 	print("LP ", G.S["lp"], " PK ", G.S["pk"], " lpm ", G.lpm())
 	await wait(0.2)
 	print("TOP quest ", m.scroll.scroll_vertical)

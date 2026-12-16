@@ -501,6 +501,11 @@ func mk(s: int, b: bool, v: float) -> Dictionary:
 	var hp: float = (30 + 8 * z) * pow(1.028, z) * lt * lpm()
 	var atk: float = (4 + 1.2 * z) * pow(1.02, z) * lt * (1.1 if A >= 5 else 1.0) * lpm()
 	var df: float = 1 + 0.9 * z
+	# the harder climb: every foe is about HARD times tougher in health and attack, easing in
+	# over the first three stages so a new samurai with a bamboo sword can still win
+	var hd := 1.0 + (D.HARD - 1.0) * clampf((s + 2) / 6.0, 0.5, 1.0)
+	hp *= hd
+	atk *= hd
 	hp *= v * (1.12 if A >= 1 else 1.0) * (((0.6 + 0.018 * z) * (1.25 if A >= 7 else 1.0)) if b else 1.0)
 	atk *= v * (1.08 if A >= 2 else 1.0) * ((0.7 + 0.009 * z) if b else 1.0)
 	df *= 1.05 if b else 1.0
@@ -747,9 +752,10 @@ func ev_pick(i: int) -> String:
 	return "[b]%s.[/b] %s" % [D.EV[k]["t"], m]
 
 # ---------- run start, fight results, run end ----------
-## Legendary path: up to LPMAX legendary boons at the start of a run, each making foes LPS stronger.
-const LPMAX := 3
-const LPS := 0.2
+## Legendary path: one legendary kago chosen from three at the start of a run. LPS makes foes
+## stronger per legendary (0 now that every run takes exactly one).
+const LPMAX := 1
+const LPS := 0.0
 func lp_n() -> int:
 	return S["lp"].size() if S != null and S.get("lp") is Array else 0
 func lpm() -> float:
@@ -760,7 +766,7 @@ func lp_txt() -> String:
 	var names := []
 	for k in S["lp"]:
 		names.append(D.LEGD[k]["n"])
-	return " · Kago %s (foes +%d%%)" % [", ".join(names), roundi(LPS * lp_n() * 100)]
+	return " · Kago %s" % ", ".join(names)
 
 func new_run(name: String, g: String, cls: String, lk: Dictionary, lp: Array = []) -> void:
 	M["lk"] = lk.duplicate()

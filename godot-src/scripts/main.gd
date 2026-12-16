@@ -27,15 +27,21 @@ func _ready() -> void:
 	G.load_game()
 	spd = int(G.M.get("spd", 1))
 	if G.S != null and str(G.S.get("inf", "")) != "":
-		# the page closed or crashed mid-duel: the fight is broken off rather than ending the
-		# run, but it costs a third of your health so reloading is no free escape
+		# the page closed or crashed mid-duel: nothing of the duel was saved, so it starts over
+		# against the same rival, with your health as it was before the first blow
 		var fn: String = G.S["inf"]
 		G.S["inf"] = ""
-		var mx: int = G.stats()["hp"]
-		G.S["hp"] = maxi(1, int(G.S["hp"]) - ceili(mx / 3.0))
 		G.S["ts"] = Time.get_unix_time_from_system()
 		G.save()
-		ui("The duel with %s was broken off when the game closed. You got away, but lost a third of your health." % fn)
+		var ri := -1
+		var R = G.S.get("riv")
+		if R is Array:
+			for j in R.size():
+				if str(R[j].get("n", "")) == fn:
+					ri = j
+		ui("The game closed mid-duel, so your duel with %s starts again." % fn)
+		if ri >= 0:
+			_restart_duel.call_deferred(ri)
 	elif G.S != null:
 		var dt := minf(Time.get_unix_time_from_system() - float(G.S["ts"]), 7200.0)
 		var g := G.gps() * dt
@@ -50,6 +56,13 @@ func _ready() -> void:
 	if "--selftest" in OS.get_cmdline_user_args() and ResourceLoader.exists("res://tests/selftest.gd"):
 		_test = load("res://tests/selftest.gd").new()
 		_test.run(self)
+
+func _restart_duel(i: int) -> void:
+	var ov := get_node_or_null("ambush_popup")
+	if ov:
+		ov.queue_free()
+		ov.name = "ambush_popup_gone"
+	fight(i)
 
 func _process(delta: float) -> void:
 	_fling(delta)
@@ -1436,22 +1449,18 @@ func create_screen() -> void:
 	go.name = "go"
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
-func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Array = [], keep := false, offer: Array = []) -> void:
-	clear(not keep)
-	if offer.is_empty():
-		# each run the gods offer three legendary kago, drawn at random and in a random order
-		offer = D.LEGD.keys()
-		offer.shuffle()
-		offer = offer.slice(0, 3)
-	var n := sel.size()
+func legend_screen(nm: String, g: String, cls: String, lk: Dictionary) -> void:
+	clear(true)
+	# each run the gods offer three legendary kago, drawn at random and in a random order;
+	# the player chooses one and the climb begins
+	var offer: Array = D.LEGD.keys()
+	offer.shuffle()
+	offer = offer.slice(0, 3)
 	hero_title(app, "加護", "Choose your kago")
-	lbl(app, "Kago are blessings from the gods. This run they offer these three legendary kago, drawn at random; take up to %d. Each one also gives you the two kago it is built on, and makes all foes %d%% stronger in health and attack." % [G.LPMAX, roundi(G.LPS * 100)], "Mute", true)
-	var sc := card()
-	rt(sc, "[b]%s[/b]" % (("%d legendary kago · foes +%d%% health and attack" % [n, roundi(G.LPS * n * 100)]) if n else "No legendary kago · foes at normal strength"), 0, true)
+	lbl(app, "Kago are blessings from the gods. This run they offer three legendary kago, drawn at random. Choose one to begin the climb. It also gives you the two kago it is built on.", "Mute", true)
 	for k in offer:
 		var L: Dictionary = D.LEGD[k]
-		var on: bool = sel.has(k)
-		var c := card(null, UITheme.card_style(UITheme.CARD, UITheme.GOLD) if on else null)
+		var c := card()
 		var h := hrow(c)
 		var gods := []
 		for gg in L["g"]:
@@ -1461,20 +1470,11 @@ func legend_screen(nm: String, g: String, cls: String, lk: Dictionary, sel: Arra
 			reqs.append(D.PK[r]["n"])
 		rt(h, "[b]%s[/b] %s\n%s\n%s" % [L["n"], mute(" + ".join(gods)), L["d"], mute("Also starts you with %s." % " and ".join(reqs))])
 		var key: String = k
-		btn(h, "Taken" if on else "Take", func():
-			var s2 := sel.duplicate()
-			if s2.has(key):
-				s2.erase(key)
-			elif s2.size() < G.LPMAX:
-				s2.append(key)
-			legend_screen(nm, g, cls, lk, s2, true, offer), "" if on else "AltButton", not on and n >= G.LPMAX)
-	var go := btn(app, "Begin the climb" if n else "Begin without kago", func():
-		G.new_run(nm, g, cls, lk, sel)
-		tab = "q"
-		ui()
-		to_top())
-	go.name = "go"
-	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		btn(h, "Choose", func():
+			G.new_run(nm, g, cls, lk, [key])
+			tab = "q"
+			ui()
+			to_top())
 
 # ---------------- chests ----------------
 func buy(ci: int, n := 1) -> void:
