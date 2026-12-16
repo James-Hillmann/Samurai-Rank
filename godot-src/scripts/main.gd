@@ -1786,7 +1786,7 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 	place.call()
 	var stl := lbl(v, "Tap the chest to open it" if n == 1 else "Tap to open all %d chests" % n, "Mute", true)
 	stl.add_theme_color_override("font_color", Color("#e8d6b0"))
-	# the slot machine: one reel per item, in a gold frame with a pay line
+	# the slot machine: one reel per item, in a gold frame
 	var frame := PanelContainer.new()
 	var fs := StyleBoxFlat.new()
 	fs.bg_color = Color("#0e0605")
@@ -1813,20 +1813,14 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 		var pnl := PanelContainer.new()
 		pnl.add_theme_stylebox_override("panel", s)
 		pnl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pnl.custom_minimum_size = Vector2(0, 92)
+		pnl.custom_minimum_size = Vector2(0, 108)
 		var rv := FX.Reel.new()
 		rv.pool = pool
-		rv.fsz = 14 if show.size() <= 4 else 12
+		rv.fsz = 15 if show.size() <= 4 else 13
 		rv.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		pnl.add_child(rv)
 		reels.add_child(pnl)
 		rl.append({"p": pnl, "rv": rv, "s": s})
-	var pay := ColorRect.new()
-	pay.color = Color(0.85, 0.15, 0.12, 0.35)
-	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pay.custom_minimum_size = Vector2(0, 2)
-	frame.add_child(pay)
-	pay.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var res := HFlowContainer.new()
 	res.alignment = FlowContainer.ALIGNMENT_CENTER
 	res.add_theme_constant_override("h_separation", 8)
@@ -1900,8 +1894,11 @@ func open_chest(ci: int, got: Array, done: Callable, n := 1) -> void:
 			var pn: Control = r["p"]
 			pn.pivot_offset = pn.size / 2
 			var pt := pn.create_tween()
-			pt.tween_property(pn, "scale", Vector2(1.08, 1.08), 0.12)
+			# the landed prize pops out (bigger than before, same timing), drawn over its neighbours
+			pn.z_index = 1
+			pt.tween_property(pn, "scale", Vector2(1.2, 1.2), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			pt.tween_property(pn, "scale", Vector2.ONE, 0.12)
+			pt.tween_callback(func(): pn.z_index = 0)
 			FX.burst(pn, k, 8 + g["r"] * 5)
 			if _qk > 0.0:
 				A.play("land%d" % g["r"])

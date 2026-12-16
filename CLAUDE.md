@@ -89,3 +89,4 @@ Files, in load order:
 - Kago pop-up: the glow is `FX.Glow` (drawn rings, no texture) and the overlay and panels show at once (panels only slide up), after he saw only a washed-out glow and no choices on desktop Chrome (Dec 16). A temporary red error strip in the web head_include helped find the real cause and was removed once he confirmed the fix.
 
 - Kago pop-up layout: the text in each choice has a fixed minimum width, the offer is measured only after its size stops changing (up to 30 frames), and it re-fits at 1.2 s, 2.5 s and on window resize. Measuring on the first frame made the offer tiny and piled at the top on a desktop browser (he confirmed the fix, Dec 16).
+- Chest reels: no pay line across the middle (he asked to remove the red line). Each reel is 108 px tall and the landed prize pops to 1.2x (0.12 s out, 0.12 s back, drawn over its neighbours); he said the tap timing and the oomph of each roll are right, keep them.
