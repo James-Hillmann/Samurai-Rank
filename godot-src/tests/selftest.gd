@@ -61,15 +61,27 @@ func run(main) -> void:
 	print("PINNED y ", m.pin_view.position.y, " scroll ", m.scroll.scroll_vertical)
 	await shot("create_scrolled")
 	press("Begin the climb")
+	await wait(1.4)
 	await shot("legend_none")
-	var takes = []
-	for b in m.app.find_children("*", "Button", true, false):
-		if b.text == "Choose":
-			takes.append(b)
-	print("LEGEND offer shown ", takes.size())
-	if takes.size() != 3: errs.append("legend offer is not 3")
-	takes[1].pressed.emit()
-	await wait(0.1)
+	var kp = m.get_node_or_null("kago_popup")
+	var panels = kp.find_children("*", "PanelContainer", true, false) if kp else []
+	print("LEGEND offer shown ", panels.size())
+	if panels.size() != 3: errs.append("legend offer is not 3")
+	if panels.size():
+		var ev := InputEventScreenTouch.new()
+		ev.pressed = true
+		ev.index = 0
+		ev.position = panels[1].get_global_transform_with_canvas().origin + panels[1].size * panels[1].get_global_transform_with_canvas().get_scale() / 2
+		Input.parse_input_event(ev)
+		await wait(0.05)
+		var ev2 := InputEventScreenTouch.new()
+		ev2.pressed = false
+		ev2.index = 0
+		ev2.position = ev.position
+		Input.parse_input_event(ev2)
+		await wait(0.3)
+		await shot("legend_two")
+		await wait(1.2)
 	if G.S == null or G.S["lp"].size() != 1: errs.append("legend pick did not start a run with one kago")
 	print("LP ", G.S["lp"], " PK ", G.S["pk"], " lpm ", G.lpm())
 	await wait(0.2)

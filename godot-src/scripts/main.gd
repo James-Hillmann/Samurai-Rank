@@ -277,10 +277,11 @@ func to_top() -> void:
 	scroll.set_deferred("scroll_vertical", 0)
 
 func clear(top := false) -> void:
-	var amp := get_node_or_null("ambush_popup")
-	if amp:
-		amp.queue_free()
-		amp.name = "ambush_popup_gone"
+	for pn in ["ambush_popup", "kago_popup"]:
+		var amp := get_node_or_null(pn)
+		if amp:
+			amp.queue_free()
+			amp.name = pn + "_gone"
 	gold_rt = null
 	_deco_n = 0
 	cost_buttons.clear()
@@ -1450,31 +1451,190 @@ func create_screen() -> void:
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 func legend_screen(nm: String, g: String, cls: String, lk: Dictionary) -> void:
-	clear(true)
 	# each run the gods offer three legendary kago, drawn at random and in a random order;
-	# the player chooses one and the climb begins
+	# they rise in a glowing pop-up over the creation screen, and the one chosen starts the climb
 	var offer: Array = D.LEGD.keys()
 	offer.shuffle()
 	offer = offer.slice(0, 3)
-	hero_title(app, "加護", "Choose your kago")
-	lbl(app, "Kago are blessings from the gods. This run they offer three legendary kago, drawn at random. Choose one to begin the climb. It also gives you the two kago it is built on.", "Mute", true)
+	kago_popup(offer, func(key: String):
+		G.new_run(nm, g, cls, lk, [key])
+		tab = "q"
+		ui()
+		to_top())
+
+## Each god's mark, drawn in the glowing kago pop-up.
+const GOD_KJ := {"hach": "戦", "rai": "雷", "fuj": "風", "sus": "嵐", "ama": "日", "tsu": "月", "ina": "稲",
+	"mag": "毒", "sui": "水", "kag": "火", "oya": "山"}
+
+## A dark, glowing pop-up with three legendary kago stacked as shining panels; tapping one picks it.
+func kago_popup(offer: Array, on_pick: Callable) -> void:
+	var old := get_node_or_null("kago_popup")
+	if old:
+		old.queue_free()
+		old.name = "kago_popup_gone"
+	var vs := get_viewport_rect().size
+	var ov := Control.new()
+	ov.name = "kago_popup"
+	ov.mouse_filter = Control.MOUSE_FILTER_STOP
+	ov.z_index = 50
+	ov.size = vs
+	add_child(ov)
+	var dark := ColorRect.new()
+	dark.color = Color(0.05, 0.02, 0.02, 0.93)
+	dark.size = vs
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(dark)
+	# a warm glow behind the offer, breathing slowly
+	var glow := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1.0, 0.72, 0.3, 0.45))
+	gr.set_color(1, Color(1.0, 0.5, 0.2, 0.0))
+	gt.gradient = gr
+	glow.texture = gt
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.size = Vector2(vs.x * 1.3, vs.x * 1.3)
+	glow.position = Vector2(vs.x / 2, vs.y * 0.5) - glow.size / 2
+	glow.pivot_offset = glow.size / 2
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(glow)
+	var gl := glow.create_tween().set_loops()
+	gl.tween_property(glow, "scale", Vector2(1.12, 1.12), 1.6).set_trans(Tween.TRANS_SINE)
+	gl.tween_property(glow, "scale", Vector2.ONE, 1.6).set_trans(Tween.TRANS_SINE)
+	var w := minf(vs.x - 28, COL_W - 28)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.custom_minimum_size.x = w
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.add_child(box)
+	var kj := Label.new()
+	kj.text = "加護"
+	kj.theme_type_variation = "Kanji"
+	kj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kj.add_theme_font_size_override("font_size", 88)
+	kj.add_theme_color_override("font_color", Color("#ffe2a0"))
+	kj.add_theme_color_override("font_outline_color", Color(0.85, 0.45, 0.1, 0.55))
+	kj.add_theme_constant_override("outline_size", 22)
+	box.add_child(kj)
+	for t in [["The gods offer a blessing", 30, Color("#fff1d6")], ["Choose one kago to carry up the mountain", 18, Color("#d9bf98")]]:
+		var l := Label.new()
+		l.text = t[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_override("font", UITheme.bold)
+		l.add_theme_font_size_override("font_size", t[1])
+		l.add_theme_color_override("font_color", t[2])
+		box.add_child(l)
+	var picked := [false]
+	var panels := []
 	for k in offer:
 		var L: Dictionary = D.LEGD[k]
-		var c := card()
-		var h := hrow(c)
+		var gc := Color(D.GOD[L["g"][0]]["c"])
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("#1d1210").lerp(gc, 0.12)
+		sb.border_color = gc.lightened(0.25)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(12)
+		sb.shadow_color = Color(gc.lightened(0.2), 0.75)
+		sb.shadow_size = 14
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 12
+		sb.content_margin_bottom = 12
+		var pn := PanelContainer.new()
+		pn.add_theme_stylebox_override("panel", sb)
+		pn.mouse_filter = Control.MOUSE_FILTER_STOP
+		box.add_child(pn)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pn.add_child(h)
+		# the gods' marks, one over the other
+		var mk := VBoxContainer.new()
+		mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mk.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_child(mk)
+		for gg in L["g"]:
+			var ml := Label.new()
+			ml.text = GOD_KJ.get(gg, "神")
+			ml.theme_type_variation = "Kanji"
+			ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ml.add_theme_font_size_override("font_size", 40)
+			ml.add_theme_color_override("font_color", Color(D.GOD[gg]["c"]).lightened(0.35))
+			ml.add_theme_color_override("font_outline_color", Color(D.GOD[gg]["c"], 0.5))
+			ml.add_theme_constant_override("outline_size", 12)
+			ml.custom_minimum_size.x = 56
+			mk.add_child(ml)
 		var gods := []
 		for gg in L["g"]:
-			gods.append(G.col(D.GOD[gg]["n"], D.GOD[gg]["c"]))
+			gods.append("[color=%s]%s[/color]" % [Color(D.GOD[gg]["c"]).lightened(0.3).to_html(false), D.GOD[gg]["n"]])
 		var reqs := []
 		for r in L["req"]:
 			reqs.append(D.PK[r]["n"])
-		rt(h, "[b]%s[/b] %s\n%s\n%s" % [L["n"], mute(" + ".join(gods)), L["d"], mute("Also starts you with %s." % " and ".join(reqs))])
+		var tx := RichTextLabel.new()
+		tx.bbcode_enabled = true
+		tx.fit_content = true
+		tx.scroll_active = false
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tx.add_theme_font_override("bold_font", UITheme.bold)
+		tx.add_theme_font_size_override("normal_font_size", 17)
+		tx.add_theme_font_size_override("bold_font_size", 24)
+		tx.add_theme_color_override("default_color", Color("#f3e6cf"))
+		tx.text = "[b][color=#ffd977]%s[/color][/b]\n%s\n%s\n[color=#b9a688][i]Also starts you with %s.[/i][/color]" % [L["n"], " + ".join(gods), L["d"], " and ".join(reqs)]
+		h.add_child(tx)
+		panels.append(pn)
 		var key: String = k
-		btn(h, "Choose", func():
-			G.new_run(nm, g, cls, lk, [key])
-			tab = "q"
-			ui()
-			to_top())
+		pn.gui_input.connect(func(e):
+			var down: bool = (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed) or (e is InputEventScreenTouch and e.pressed)
+			if not down or picked[0] or ov.modulate.a < 0.99:
+				return
+			picked[0] = true
+			A.play("level")
+			FX.flash(pn, Color(1, 0.95, 0.8, 0.8), 0.35)
+			FX.burst(pn, gc.lightened(0.3), 24)
+			var tc := ov.create_tween()
+			tc.tween_property(pn, "scale", Vector2(1.04, 1.04), 0.15)
+			for q in panels:
+				if q != pn:
+					tc.parallel().tween_property(q, "modulate:a", 0.0, 0.3)
+			tc.tween_interval(0.45)
+			tc.tween_property(ov, "modulate:a", 0.0, 0.3)
+			tc.tween_callback(func():
+				ov.queue_free()
+				ov.name = "kago_popup_gone"
+				on_pick.call(key)))
+	# lay the offer out in the middle of the screen, shrinking it on a short screen
+	await get_tree().process_frame
+	if not is_instance_valid(ov):
+		return
+	box.reset_size()
+	var bs := box.size
+	var sc := minf(1.0, (vs.y - 40) / bs.y)
+	box.scale = Vector2(sc, sc)
+	box.position = Vector2((vs.x - bs.x * sc) / 2, maxf(20, (vs.y - bs.y * sc) / 2))
+	for i in panels.size():
+		var pn: Control = panels[i]
+		pn.pivot_offset = pn.size / 2
+		pn.modulate.a = 0.0
+		var y0 := pn.position.y
+		pn.position.y = y0 + 60
+		var tw := pn.create_tween()
+		tw.tween_interval(0.25 + 0.14 * i)
+		tw.tween_property(pn, "position:y", y0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(pn, "modulate:a", 1.0, 0.25)
+		# the edges keep shining while the choice waits
+		var sb2: StyleBoxFlat = pn.get_theme_stylebox("panel")
+		var pul := pn.create_tween().set_loops()
+		pul.tween_property(sb2, "shadow_size", 26, 0.9).set_trans(Tween.TRANS_SINE)
+		pul.tween_property(sb2, "shadow_size", 12, 0.9).set_trans(Tween.TRANS_SINE)
+	ov.modulate.a = 0.0
+	var fi := ov.create_tween()
+	fi.tween_property(ov, "modulate:a", 1.0, 0.3)
+	A.play("open")
 
 # ---------------- chests ----------------
 func buy(ci: int, n := 1) -> void:
