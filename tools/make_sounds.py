@@ -220,20 +220,46 @@ def effects():
     write_wav("open", sweep * 2.0 + shim, 0.75)
 
     # sword clash: bright metal partials over a noisy hit
-    def clash(sec=0.45, base=1.0, thud=0.5):
+    def sweep(x, f0, f1, q=0.7):
+        """Band-pass that glides from f0 to f1 Hz (state-variable filter): the air a blade cuts through."""
+        n = len(x)
+        fs = f0 * (f1 / f0) ** (np.arange(n) / max(1, n - 1))
+        ic1 = ic2 = 0.0
+        y = np.zeros(n)
+        k = 1.0 / max(q, 0.05)
+        for i in range(n):
+            g = np.tan(np.pi * min(fs[i], SR * 0.45) / SR)
+            a1 = 1 / (1 + g * (g + k))
+            v1 = a1 * ic1 + g * a1 * (x[i] - ic2)
+            v2 = ic2 + g * v1
+            ic1 = 2 * v1 - ic1
+            ic2 = 2 * v2 - ic2
+            y[i] = v1
+        return y
+
+    def slash(sec=0.34, f0=6500, f1=1400, peak=0.42, body=0.35, low=1.0):
+        """Smooth sword slash: a rising and falling whoosh of filtered air, then a soft cut. No ringing metal."""
         n = int(sec * SR)
         t = t_of(sec)
-        x = np.zeros(n)
-        for f, a, d in ((1720, 1, 0.16), (2480, 0.7, 0.12), (3910, 0.5, 0.09), (5230, 0.4, 0.07), (6900, 0.25, 0.05)):
-            x += a * np.sin(2 * np.pi * f * base * t + rng.uniform(0, 6)) * np.exp(-t / d)
-        x += highpass(rng.normal(0, 1, n), 2500) * env(n, 0.0003, 0.02) * 1.2
-        x += taiko(sec, 140, 60, 0.4)[:n] * thud
-        return x
+        p = peak * sec
+        e = np.where(t < p, (t / p) ** 1.6, np.exp(-(t - p) / (sec * 0.22)))
+        air = sweep(rng.normal(0, 1, n), f0, f1, 0.55) * e
+        silk = sweep(rng.normal(0, 1, n), f0 * 1.6, f1 * 2.2, 0.35) * e * 0.35
+        x = air + silk
+        # the cut: a short, soft low thump where the blade lands
+        k = int(0.09 * SR)
+        tt = t_of(k / SR)
+        cut = (np.sin(2 * np.pi * (95 * low) * tt) * np.exp(-tt / 0.03) * 0.6
+               + lowpass(rng.normal(0, 1, k), 900) * np.exp(-tt / 0.018) * 0.5)
+        mix_into(x, cut * body, p, wrap=False)
+        return lowpass(x, 9000)
 
-    write_wav("hit", clash(), 0.7)
-    write_wav("hurt", clash(0.45, 0.8, 1.2), 0.7)
-    crit = clash(0.7, 1.1, 1.0) + taiko(0.7, 120, 45, 1.4)[: int(0.7 * SR)] * 1.2
-    write_wav("crit", crit, 0.9)
+    write_wav("hit", slash(), 0.7)
+    write_wav("hurt", slash(0.36, 4800, 900, 0.45, 0.6, 0.8), 0.7)
+    sec = 0.6
+    crit = slash(sec, 8000, 1100, 0.3, 0.2)
+    crit = crit + later(slash(0.42, 7000, 900, 0.35, 0.8, 0.75), 0.13, len(crit)) * 1.1
+    write_wav("crit", crit, 0.85)
 
     # dodge: short air swish
     sec = 0.3
@@ -268,7 +294,7 @@ def effects():
     mix_into(x, whistle, 0.0, 0.8, wrap=False)
     mix_into(x, taiko(0.9, 120, 42, 1.8), 0.42, 1.2, wrap=False)
     mix_into(x, taiko(0.9, 110, 40, 1.8), 0.58, 1.1, wrap=False)
-    mix_into(x, clash(0.7, 1.05, 0.3), 0.6, 0.8, wrap=False)
+    mix_into(x, slash(0.5, 7000, 1000, 0.3, 0.7), 0.5, 0.9, wrap=False)
     for m in (38, 39, 45):
         mix_into(x, pluck(hz(m), 1.0, 0.8), 0.6, 0.5, wrap=False)
     write_wav("ambush", fade_out(x, 0.3), 0.9)
