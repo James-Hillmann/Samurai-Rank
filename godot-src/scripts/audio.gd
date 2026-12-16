@@ -16,6 +16,7 @@ var _mus_name := ""
 var _fade: Tween
 
 func _ready() -> void:
+	AudioServer.set_bus_mute(0, false)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in SFX:
 		var st = load("res://audio/%s.wav" % n)
@@ -36,8 +37,6 @@ func _ready() -> void:
 ## Browsers keep sound locked until the first tap, so start the music again on that tap.
 var _unlocked := false
 func _input(e: InputEvent) -> void:
-	if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and AudioServer.is_bus_mute(0):
-		AudioServer.set_bus_mute(0, false)
 	if _unlocked:
 		return
 	if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
@@ -101,9 +100,3 @@ func set_sfx(on: bool) -> void:
 	G.M["sfx"] = 1 if on else 0
 	G.save()
 
-# Leaving the browser or the tab silences the game, and coming back brings the sound back.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
-		AudioServer.set_bus_mute(0, true)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
-		AudioServer.set_bus_mute(0, false)
